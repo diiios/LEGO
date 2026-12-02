@@ -1,5 +1,5 @@
 # schemas.py
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Any, Dict
 from datetime import datetime
 
@@ -237,6 +237,7 @@ class ParameterClassCreate(BaseModel):
     макс_значение: Optional[float] = None
     значение_по_умолчанию: Optional[str] = None
     обязательный: bool = False
+    группа: Optional[str] = Field(None, max_length=100)
 
 class ParameterClassResponse(BaseModel):
     id: int

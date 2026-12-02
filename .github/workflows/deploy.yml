@@ -43,20 +43,29 @@ jobs:
           cache: pip
 
       - name: Установка зависимостей
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Проверка синтаксиса
         run: python -m compileall -q -x "venv|\.venv" .
 
+      - name: ПР8 — интеграционные проверки на отдельной базе
+        env:
+          DB_NAME: lego_lab8_test
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -c 'CREATE DATABASE lego_lab8_test'
+          python -m unittest discover -s tests -v
+
       - name: Запуск приложения и проверка ответов
         run: |
           uvicorn main:app --port 8000 > server.log 2>&1 &
-          # при первом запуске на пустой базе загружаются тестовые данные заданий 1–6
+          # при первом запуске на пустой базе загружаются тестовые данные заданий 1–8
           for i in $(seq 1 90); do curl -sf http://localhost:8000/api > /dev/null && break; sleep 2; done
           curl -sf http://localhost:8000/api
           curl -sf http://localhost:8000/ > /dev/null
           curl -sf http://localhost:8000/bom/products | python -c "import json,sys; d=json.load(sys.stdin); assert d, 'нет изделий'; print('BOM: изделий', len(d))"
           curl -sf http://localhost:8000/tm/products | python -c "import json,sys; d=json.load(sys.stdin); assert any(p['операций'] for p in d), 'нет маршрутов'; print('ТМ: изделий', len(d))"
+          curl -sf http://localhost:8000/assembly/templates | python -c "import json,sys; d=json.load(sys.stdin); assert d, 'нет шаблонов ПР8'; print('ПР8: шаблонов', len(d))"
 
       - name: Лог сервера при ошибке
         if: failure()

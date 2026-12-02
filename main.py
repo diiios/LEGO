@@ -20,6 +20,8 @@ import routing_sql
 import config_models  # noqa: F401
 import config_api
 import config_sql
+import assembly_api
+import assembly_sql
 import openapi_docs
 
 from fastapi.staticfiles import StaticFiles
@@ -98,6 +100,10 @@ app.include_router(routing_api.router)
 config_api._get_db = get_db
 app.include_router(config_api.router)
 
+# ПР8: конструктор спецификаций из совместимых компонентов
+assembly_api._get_db = get_db
+app.include_router(assembly_api.router)
+
 # Документация Swagger: русский язык, разделы по заданиям, порядок GET → POST → PUT → DELETE
 openapi_docs.setup_openapi(app)
 
@@ -129,6 +135,14 @@ def install_routing_schema():
         for fn in [x.strip() for x in re.split(r"(?=CREATE OR REPLACE FUNCTION)", routing_sql.FUNCTIONS_SQL)
                    if x.strip().startswith("CREATE")]:
             conn.execute(text(fn))
+
+
+def install_assembly_schema():
+    """ПР8: миграция метаданных параметров и хранимая функция работы с заказом."""
+    with engine.begin() as conn:
+        for stmt in [x.strip() for x in assembly_sql.MIGRATION_SQL.split(";") if x.strip()]:
+            conn.execute(text(stmt))
+        conn.execute(text(assembly_sql.FUNCTIONS_SQL))
 
 @app.on_event("startup")
 async def startup_event():
@@ -166,6 +180,7 @@ async def startup_event():
     install_bom_schema()
     install_routing_schema()
     install_config_schema()
+    install_assembly_schema()
     """Инициализация при запуске"""
     print("Запуск Lego Classifier API на PostgreSQL...")
     # Загружаем тестовые данные если база пуста
@@ -649,7 +664,7 @@ def add_param_to_class(class_id: int, data: ParameterClassCreate, db: Session = 
     result = classifier.add_param_to_class(
         db, class_id, data.параметр_id,
         data.мин_значение, data.макс_значение,
-        data.значение_по_умолчанию, data.обязательный
+        data.значение_по_умолчанию, data.обязательный, data.группа
     )
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["message"])

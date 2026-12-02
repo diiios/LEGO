@@ -189,6 +189,7 @@ class ParameterClass(Base):
     значение_по_умолчанию = Column(Text, nullable=True)
     обязательный = Column(Integer, default=0)  # 0 = нет, 1 = да
     флаг_конфигурации = Column(Boolean, nullable=False, default=False, server_default="false")  # FLAG_CONF (задание 7)
+    группа = Column(String(100), nullable=True)  # ПР8: группа параметров в конструкторе
     
     # Relationships
     parameter = relationship("Parameter", back_populates="class_links")
