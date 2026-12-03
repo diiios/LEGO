@@ -27,3 +27,4 @@ backup_*.sql
 
 # Личные файлы (отчёты, выгрузки)
 Claude outputs/
+tmp/

@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedPage = sessionStorage.getItem('userPage');
     const pageMap = {
         'loadHome': loadHome,
+        'loadAssembly': loadAssembly,
         'loadClassifier': loadClassifier,
         'loadSets': loadSets,
         'loadParts': loadParts,

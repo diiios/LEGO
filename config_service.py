@@ -716,7 +716,9 @@ class ConfigService:
                    (SELECT count(*) FROM "ограничение" o WHERE o."изделие_id" = p.id) AS ограничений,
                    (SELECT count(*) FROM "изделие" v WHERE v."шаблон_id" = p.id) AS вариантов
             FROM "изделие" p LEFT JOIN "классификатор" k ON k.id = p."класс_id"
-            WHERE p."вид_конфигурации" = 'ТИПОВОЕ' ORDER BY p."наименование" """)).mappings().all()
+            WHERE p."вид_конфигурации" = 'ТИПОВОЕ'
+              AND NOT EXISTS (SELECT 1 FROM "шаблон_сборки" a WHERE a."изделие_id" = p.id)
+            ORDER BY p."наименование" """)).mappings().all()
         return [dict(r) for r in rows]
 
     def template_card(self, db: Session, product_id: int) -> Dict[str, Any]:
@@ -867,6 +869,9 @@ class ConfigService:
         return {"success": True, "допустимо": ok, "цена": price, "проверки": [dict(r) for r in rows]}
 
     def sql_create_variant(self, db: Session, template_id: int, vals: Dict[int, Any]) -> int:
+        from assembly_models import AssemblyTemplate
+        if db.query(AssemblyTemplate).filter_by(изделие_id=template_id).first():
+            raise ConfigError("Для этого изделия используйте конструктор сборок ПР8: требуется подбор компонентов")
         try:
             vid = db.execute(text("SELECT create_variant(:p, CAST(:v AS jsonb))"),
                              {"p": template_id, "v": json.dumps({str(k): v for k, v in vals.items()})}).scalar()
@@ -922,6 +927,9 @@ class ConfigService:
     def functions(self, db: Session) -> List[Dict[str, Any]]:
         lib = Library(db)
         used = self._function_call_counts(db)
+        from assembly_service import assembly_service
+        for fid, count in assembly_service.function_counts(db).items():
+            used[fid] = used.get(fid, 0) + count
         out = []
         for f in sorted(lib.funcs.values(), key=lambda x: (x["класс"] or "", x["обозначение"])):
             body = self._expr_json(db, f["тело_вызов_id"], lib)
@@ -1044,6 +1052,9 @@ class ConfigService:
             raise ConfigError("Функция не найдена")
         if not f.тело_вызов_id:
             raise ConfigError("Встроенную функцию (с оператором) удалить нельзя")
+        from assembly_service import assembly_service
+        if assembly_service.function_counts(db).get(fid, 0):
+            raise ConfigError("Функция используется в правиле совместимости сборки ПР8")
         if self._function_call_counts(db).get(fid, 0):
             raise ConfigError("Функция используется в ограничении, формуле цены или теле другой функции")
         body = f.тело_вызов_id

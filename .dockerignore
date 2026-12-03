@@ -12,3 +12,4 @@ __pycache__/
 *.pptx
 .DS_Store
 Claude outputs/
+tmp/

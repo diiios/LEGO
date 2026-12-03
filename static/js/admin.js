@@ -500,6 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const savedPage = sessionStorage.getItem('adminPage');
     const pageMap = {
         'loadTree': loadTree,
+        'loadAssembly': loadAssembly,
         'loadCategories': loadCategories,
         'loadSets': loadSets,
         'loadParts': loadParts,
