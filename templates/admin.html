@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lego Classifier — Администратор</title>
+    <script src="/static/js/theme.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="/static/css/app.css" rel="stylesheet">
@@ -14,9 +15,10 @@
         <a class="brand" href="/admin"><i class="fas fa-cubes"></i> Lego Classifier</a>
         <div class="search-wrap">
             <i class="fas fa-search"></i>
-            <input type="search" id="globalSearch" placeholder="Поиск в категориях и наборах..." aria-label="Поиск">
+            <input type="search" id="globalSearch" placeholder="Поиск по названию или номеру набора" aria-label="Поиск">
         </div>
         <div class="topbar-actions">
+            {% include "partials/theme_toggle.html" %}
             <span class="role-badge"><i class="fas fa-user-shield"></i> Администратор</span>
             <a href="/user" class="btn-role-switch"><i class="fas fa-user"></i> Режим пользователя</a>
         </div>
@@ -38,6 +40,11 @@
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadProducts)"><i class="fas fa-box"></i> Изделия</a>
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadEnumerations)"><i class="fas fa-list"></i> Перечисления</a>
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadEnumValuesAll)"><i class="fas fa-tasks"></i> Значения</a>
+        <div class="nav-section-title">Хозяйственные операции</div>
+        <a class="nav-link" href="#" onclick="navigateAdmin(event, loadHOTypes)">Типы операций</a>
+        <a class="nav-link" href="#" onclick="navigateAdmin(event, loadHORoles)">Роли</a>
+        <a class="nav-link" href="#" onclick="navigateAdmin(event, loadSubjects)">Субъекты</a>
+        <a class="nav-link" href="#" onclick="navigateAdmin(event, loadHOOps)">Операции</a>
         <div class="nav-section-title">Спецификации (BOM)</div>
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadBomSpecs)"><i class="fas fa-sitemap"></i> Спецификации изделий</a>
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadBomModifications)"><i class="fas fa-code-branch"></i> Модификации</a>
@@ -57,7 +64,6 @@
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadAssembly)"><i class="fas fa-puzzle-piece"></i> Конструктор сборок (ПР8)</a>
         <a class="nav-link" href="#" onclick="navigateAdmin(event, loadClassifierTools)"><i class="fas fa-screwdriver-wrench"></i> Сервис классификатора</a>
         <a class="nav-link" href="#" onclick="loadTestData()"><i class="fas fa-database text-warning"></i> Тестовые данные</a>
-        <a class="nav-link" href="#" onclick="clearDatabase()"><i class="fas fa-trash text-danger"></i> Очистить БД</a>
     </nav>
     <main class="app-main"><div id="content"></div></main>
     <footer class="app-footer">СПбГЭТУ «ЛЭТИ» · Администрирование · <a href="/">Выбор роли</a></footer>

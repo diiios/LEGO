@@ -62,7 +62,7 @@ TAGS: List[Tuple[str, str]] = [
 # правило: (раздел, функция (метод, путь) -> bool); первое подходящее
 R: List[Tuple[str, Callable[[str, str], bool]]] = [
     ("ПР8. Конструктор сборок", lambda m, p: p.startswith("/assembly/")),
-    ("Служебные", lambda m, p: p in ("/api", "/test-data", "/clear", "/reset-database", "/tm/typical/stats")),
+    ("Служебные", lambda m, p: p in ("/api", "/test-data", "/clear", "/reset-database")),
     # ПР7
     ("ПР7. Заказы", lambda m, p: p.startswith("/cfg/orders") or p.startswith("/cfg/order-items")),
     ("ПР7. Варианты исполнения", lambda m, p: p.startswith("/cfg/variants") or bool(re.match(

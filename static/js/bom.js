@@ -57,6 +57,13 @@ function bomModal(title, bodyHtml, footerHtml = '', size = 'modal-lg') {
     return modal;
 }
 
+function courseworkActionMenu(label, items, buttonClass = 'btn-outline-secondary') {
+    return `<div class="dropdown">
+        <button type="button" class="btn btn-sm ${buttonClass} dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">${label}</button>
+        <div class="dropdown-menu dropdown-menu-end">${items}</div>
+    </div>`;
+}
+
 function bomCloseModal(el) {
     const m = el.closest('.modal');
     if (m) bootstrap.Modal.getOrCreateInstance(m).hide();
@@ -189,12 +196,13 @@ async function bomSelectProduct(id, tab) {
             ['used', 'fa-diagram-project', 'Применяемость'],
         ];
         if (isMaterial && ['spec', 'tree', 'calc'].includes(bomState.tab)) bomState.tab = 'used';
-        const actions = BOM_READONLY ? '' : `
-            <div class="bom-actions">
-                <button class="btn btn-sm btn-outline-secondary" onclick="bomShowKindModal(${p.id})"><i class="fas fa-sliders-h"></i> Свойства</button>
-                ${isMaterial ? '' : `<button class="btn btn-sm btn-outline-primary" onclick="bomShowModificationModal(${p.id})"><i class="fas fa-code-branch"></i> Создать модификацию</button>`}
-                <button class="btn btn-sm btn-outline-dark" onclick="bomShowChangeModal(${p.id})"><i class="fas fa-file-signature"></i> Зарегистрировать изменение</button>
-            </div>`;
+        const actions = `<div class="bom-actions">
+            ${p.сохранённая_сборка ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="asmShowConfiguration(${p.id})">Сохранённая сборка</button>` : ''}
+            ${BOM_READONLY ? '' : courseworkActionMenu('Действия', `
+                <button type="button" class="dropdown-item" onclick="bomShowKindModal(${p.id})">Свойства изделия</button>
+                ${isMaterial ? '' : `<button type="button" class="dropdown-item" onclick="bomShowModificationModal(${p.id})">Создать модификацию</button>`}
+                <button type="button" class="dropdown-item" onclick="bomShowChangeModal(${p.id})">Зарегистрировать изменение</button>`)}
+        </div>`;
         const baseInfo = p.является_модификацией ? `
             <div class="bom-mod-info"><i class="fas fa-code-branch"></i>
                 Модификация изделия <a href="#" onclick="event.preventDefault(); bomSelectProduct(${p.базовое_изделие_id}, 'spec')">«${escapeHtml(p.базовое_изделие)}»</a>.
@@ -573,11 +581,18 @@ async function bomRegisterChange(btn, productId) {
     } catch (e) { showToast(e.message, 'error'); }
 }
 
-function bomShowKindModal(productId) {
+async function bomShowKindModal(productId) {
     const p = bomState.products.find(x => x.id === productId) || {};
+    let kinds;
+    try {
+        kinds = await apiRequest('/bom/product-kinds');
+    } catch (e) {
+        showToast(e.message, 'error');
+        return;
+    }
     const body = `<div class="row g-3">
         <div class="col-md-7 form-field"><label class="form-label" for="bomKindSel">Тип изделия *</label>
-            <select class="form-select" id="bomKindSel">${Object.entries(BOM_KIND_TITLES).map(([k, t]) => `<option value="${k}" ${p.тип_изделия === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <select class="form-select" id="bomKindSel">${kinds.map(({ code, title }) => `<option value="${code}" ${p.тип_изделия === code ? 'selected' : ''}>${escapeHtml(title)}</option>`).join('')}</select>
             <div class="form-hint">Материал не может иметь собственную спецификацию</div></div>
         <div class="col-md-5 form-field"><label class="form-label" for="bomKindUnit">Основная ЕИ</label><select class="form-select" id="bomKindUnit">${bomUnitOptions(p.ед_изм_id)}</select></div>
     </div>`;
@@ -614,8 +629,7 @@ async function loadBomModifications() {
                     <td><a href="#" onclick="event.preventDefault(); bomOpenProduct(${m.базовое_изделие_id})">${escapeHtml(m.базовое_изделие)}</a></td>
                     <td class="text-center">${m.унаследовано}</td><td class="text-center text-success fw-bold">+${m.добавлено}</td>
                     <td class="text-center text-warning fw-bold">${m.заменено}</td><td class="text-center text-danger fw-bold">−${m.исключено}</td>
-                    <td class="actions"><button class="btn btn-sm btn-outline-primary" onclick="bomOpenProduct(${m.id})"><i class="fas fa-eye"></i> Спецификация</button>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="bomOpenProduct(${m.id}, 'calc')"><i class="fas fa-calculator"></i></button></td></tr>`;
+                    <td class="actions"><button class="btn btn-sm btn-outline-primary" onclick="bomOpenProduct(${m.id})"><i class="fas fa-eye"></i> Открыть спецификацию</button></td></tr>`;
             }
             html += `</tbody></table></div>`;
         }

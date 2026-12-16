@@ -157,7 +157,7 @@ let adminCache = { themes: [], ages: [], partTypes: [], hoTypes: [], enums: [] }
             const enums = await apiRequest('/enumerations');
             const visible = enums.filter(e => e.name !== 'Тип детали');
             let html = `<div class="card"><div class="card-header"><i class="fas fa-list"></i> Перечисления<div class="float-end"><button class="btn btn-sm btn-success me-2" onclick="showCreateEnumerationModal()"><i class="fas fa-plus"></i> Создать</button><button class="btn btn-sm btn-primary" onclick="loadEnumerations()"><i class="fas fa-sync-alt"></i> Обновить</button></div></div><div class="card-body">`;
-            for (const e of visible) html += `<div class="card mb-3"><div class="card-body"><h5>${escapeHtml(e.name)}</h5><p>${e.description || ''}</p><small class="text-muted">Значений: ${e.values_count}, ID: ${e.id}</small><div class="mt-2"><button class="btn btn-sm btn-success" onclick="showAddEnumValueModal(${e.id})"><i class="fas fa-plus"></i> Добавить значение</button><button class="btn btn-sm btn-info" onclick="showEnumValues(${e.id})"><i class="fas fa-eye"></i> Значения</button><button class="btn btn-sm btn-warning" onclick="showEditEnumerationModal(${e.id}, '${escapeHtml(e.name)}', '${escapeHtml(e.description || '')}')"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteEnumeration(${e.id})"><i class="fas fa-trash"></i></button></div></div></div>`;
+            for (const e of visible) html += `<div class="card mb-3"><div class="card-body"><h5>${escapeHtml(e.name)}</h5><p>${escapeHtml(e.description || '')}</p><small class="text-muted">Значений: ${e.values_count}, ID: ${e.id}</small><div class="mt-2"><button class="btn btn-sm btn-success" onclick="showAddEnumValueModal(${e.id})"><i class="fas fa-plus"></i> Добавить значение</button><button class="btn btn-sm btn-info" onclick="showEnumValues(${e.id})"><i class="fas fa-eye"></i> Значения</button><button class="btn btn-sm btn-warning" onclick="showEditEnumerationModal(${e.id})"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteEnumeration(${e.id})"><i class="fas fa-trash"></i></button></div></div></div>`;
             html += `</div></div>`;
             document.getElementById('content').innerHTML = html;
         } catch(e) { showError(e.message); } }
@@ -179,7 +179,7 @@ let adminCache = { themes: [], ages: [], partTypes: [], hoTypes: [], enums: [] }
         async function loadHOTypes() { showLoading(); try {
             const types = await apiRequest('/ho-types');
             let html = `<div class="card"><div class="card-header"><i class="fas fa-exchange-alt"></i> Типы ХО<div class="float-end"><button class="btn btn-sm btn-success me-2" onclick="showCreateHOTypeModal()"><i class="fas fa-plus"></i> Создать</button><button class="btn btn-sm btn-primary" onclick="loadHOTypes()"><i class="fas fa-sync-alt"></i> Обновить</button></div></div><div class="card-body"><div class="table-responsive"><table class="table"><thead><tr><th>ID</th><th>Название</th><th>Родитель</th><th>Действия</th></tr></thead><tbody>`;
-            for (const t of types) html += `<tr><td>${t.id}</td><td>${escapeHtml(t.название)}</td><td>${t.родительский_id || '-'}</td><td class="action-buttons"><button class="btn btn-sm btn-success" onclick="showAddHORoleModal(${t.id})"><i class="fas fa-plus"></i> Роль</button><button class="btn btn-sm btn-info" onclick="showHOTypeRoles(${t.id})"><i class="fas fa-list"></i></button><button class="btn btn-sm btn-warning" onclick="showEditHOTypeModal(${t.id}, '${escapeHtml(t.название)}', ${t.родительский_id || ''})"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteHOType(${t.id})"><i class="fas fa-trash"></i></button></td></tr>`;
+            for (const t of types) html += `<tr><td>${t.id}</td><td>${escapeHtml(t.название)}</td><td>${t.родительский_id || '-'}</td><td class="action-buttons"><button class="btn btn-sm btn-success" onclick="showAddHORoleModal(${t.id})"><i class="fas fa-plus"></i> Роль</button><button class="btn btn-sm btn-info" onclick="showHOTypeTemplate(${t.id})">Шаблон</button><button class="btn btn-sm btn-warning" onclick="showEditHOTypeModal(${t.id}, '${escapeHtml(t.название)}', ${t.родительский_id || ''})"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteHOType(${t.id})"><i class="fas fa-trash"></i></button></td></tr>`;
             html += `</tbody></table></div></div></div>`;
             document.getElementById('content').innerHTML = html;
         } catch(e) { showError(e.message); } }
@@ -207,10 +207,12 @@ let adminCache = { themes: [], ages: [], partTypes: [], hoTypes: [], enums: [] }
             document.getElementById('content').innerHTML = html;
         } catch(e) { showError(e.message); } }
 
+        let hoOperationType = 0;
         async function loadHOOps() { showLoading(); try {
-            const ops = await apiRequest('/ho-operations');
-            let html = `<div class="card"><div class="card-header"><i class="fas fa-file-invoice"></i> Операции<div class="float-end"><button class="btn btn-sm btn-success me-2" onclick="showCreateHOOperationModal()"><i class="fas fa-plus"></i> Создать</button><button class="btn btn-sm btn-primary" onclick="loadHOOps()"><i class="fas fa-sync-alt"></i> Обновить</button></div></div><div class="card-body"><div class="table-responsive"><table class="table"><thead><tr><th>ID</th><th>Номер</th><th>Дата</th><th>Сумма</th><th>Действия</th></tr></thead><tbody>`;
-            for (const op of ops) html += `<tr><td>${op.id}</td><td><code>${escapeHtml(op.номер)}</code></td><td>${new Date(op.дата).toLocaleString()}</td><td>$${op.сумма}</td><td class="action-buttons"><button class="btn btn-sm btn-info" onclick="showHOOpsDetails(${op.id})"><i class="fas fa-eye"></i></button><button class="btn btn-sm btn-danger" onclick="deleteHOOperation(${op.id})"><i class="fas fa-trash"></i></button></td></tr>`;
+            const [types, ops] = await Promise.all([apiRequest('/ho-types'), hoOperationType
+                ? apiRequest('/ho-operations/filter', 'POST', {тип_хо_id: hoOperationType}) : apiRequest('/ho-operations')]);
+            let html = `<div class="card"><div class="card-header"><i class="fas fa-file-invoice"></i> Операции<div class="float-end"><button class="btn btn-sm btn-success me-2" onclick="showCreateHOOperationModal()"><i class="fas fa-plus"></i> Создать</button><button class="btn btn-sm btn-primary" onclick="loadHOOps()"><i class="fas fa-sync-alt"></i> Обновить</button></div></div><div class="card-body"><label class="form-label" for="hoOperationType">Тип операции</label><select class="form-select mb-3" id="hoOperationType" onchange="hoOperationType = Number(this.value); loadHOOps()"><option value="0">Все типы</option>${types.map(type => `<option value="${type.id}" ${type.id === hoOperationType ? 'selected' : ''}>${escapeHtml(type.название)}</option>`).join('')}</select><div class="table-responsive"><table class="table"><thead><tr><th>ID</th><th>Номер</th><th>Дата</th><th>Сумма</th><th>Действия</th></tr></thead><tbody>`;
+            for (const op of ops) html += `<tr><td>${op.id}</td><td><code>${escapeHtml(op.номер_документа ?? op.номер)}</code></td><td>${new Date(op.дата).toLocaleString()}</td><td>${formatPrice(op.сумма)}</td><td class="action-buttons"><button class="btn btn-sm btn-info" onclick="showHOOpsDetails(${op.id})"><i class="fas fa-eye"></i></button><button class="btn btn-sm btn-danger" onclick="deleteHOOperation(${op.id})"><i class="fas fa-trash"></i></button></td></tr>`;
             html += `</tbody></table></div></div></div>`;
             document.getElementById('content').innerHTML = html;
         } catch(e) { showError(e.message); } }
@@ -364,7 +366,6 @@ let adminCache = { themes: [], ages: [], partTypes: [], hoTypes: [], enums: [] }
             try{await apiRequest(`/ho-types/${typeId}/roles`,'POST',data); showToast('Роль добавлена'); bootstrap.Modal.getInstance(document.getElementById('addHORoleModal')).hide(); loadHOTypes();}catch(e){showToast(e.message,'error');} }
 
         async function loadTestData() { if(confirm('Загрузить тестовые данные? База будет очищена!')) try{await apiRequest('/test-data','POST'); showToast('Тестовые данные загружены'); loadTree();}catch(e){showToast(e.message,'error');} }
-        async function clearDatabase() { if(confirm('Очистить БД? Это необратимо!')) try{await apiRequest('/clear','DELETE'); showToast('База очищена'); loadTree();}catch(e){showToast(e.message,'error');} }
 
         async function showSetContents(id) { try{const c=await apiRequest(`/sets/${id}/contents`); let html='<div class="modal-body"><ul>'; for(const i of c) html+=`<li>${escapeHtml(i.item_name)} - ${i.quantity} шт.</li>`; html+='</ul></div>';
             const modal=document.createElement('div'); modal.className='modal fade'; modal.innerHTML=`<div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Состав набора</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>${html}<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button></div></div></div>`;
@@ -403,7 +404,17 @@ function showEditPartTypeModal(id, name, level) {
     document.getElementById('editPartTypeLevel').value = level;
     new bootstrap.Modal(document.getElementById('editPartTypeModal')).show();
 }        async function showEditParameterModal(id){ try{const p=await apiRequest(`/parameters/${id}`); document.getElementById('editParamId').value=p.id; document.getElementById('editParamCode').value=p.обозначение; document.getElementById('editParamName').value=p.полное_имя; document.getElementById('editParamType').value=p.тип_параметра; document.getElementById('editParamUnit').value=p.единица_измерения||''; document.getElementById('editParamEnumId').value=p.перечисление_id||''; new bootstrap.Modal(document.getElementById('editParameterModal')).show();}catch(e){showToast(e.message,'error');} }
-        function showEditEnumerationModal(id,name,desc){ document.getElementById('editEnumId').value=id; document.getElementById('editEnumName').value=name; document.getElementById('editEnumDesc').value=desc; new bootstrap.Modal(document.getElementById('editEnumerationModal')).show(); }
+        async function showEditEnumerationModal(id) {
+            try {
+                const enumeration = await apiRequest(`/enumerations/${id}`);
+                document.getElementById('editEnumId').value = enumeration.id;
+                document.getElementById('editEnumName').value = enumeration.name;
+                document.getElementById('editEnumDesc').value = enumeration.description ?? '';
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('editEnumerationModal')).show();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
         function showEditEnumValueModal(id,eid,val,order){ document.getElementById('editEnumValueId').value=id; document.getElementById('editEnumValueEnumId').value=eid; document.getElementById('editEnumValue').value=val; document.getElementById('editEnumValueOrder').value=order; new bootstrap.Modal(document.getElementById('editEnumValueModal')).show(); }
         function showEditSubjectModal(id,name,inn,contact,phone){ document.getElementById('editSubjectId').value=id; document.getElementById('editSubjectName').value=name; document.getElementById('editSubjectInn').value=inn; document.getElementById('editSubjectContact').value=contact; document.getElementById('editSubjectPhone').value=phone; new bootstrap.Modal(document.getElementById('editSubjectModal')).show(); }
         function showEditHOTypeModal(id,name,parent){ document.getElementById('editHOTypeId').value=id; document.getElementById('editHOTypeName').value=name; document.getElementById('editHOTypeParent').value=parent; new bootstrap.Modal(document.getElementById('editHOTypeModal')).show(); }
@@ -480,20 +491,12 @@ async function fillSetSelects(prefix) { await preloadAdminRefs(); const age = do
 document.addEventListener("DOMContentLoaded", () => {
     initSidebarToggle();
     preloadAdminRefs();
-    initGlobalSearch(async (q) => {
-        if (!q) { loadTree(); return; }
-        navigateAdmin(null, loadSets);
-        const sets = await apiRequest('/sets');
-        const filtered = sets.filter(s =>
-            `${s.name} ${s.catalog_number}`.toLowerCase().includes(q.toLowerCase())
-        );
-        let html = `<div class="page-header"><h1>Результаты поиска</h1><p class="subtitle">«${escapeHtml(q)}»</p></div>`;
-        html += `<div class="card-panel"><div class="card-panel-body table-responsive"><table class="data-table"><thead><tr><th>ID</th><th>Название</th><th>Каталог</th><th>Год</th><th>Цена</th></tr></thead><tbody>`;
-        for (const s of filtered) {
-            html += `<tr><td>${s.id}</td><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.catalog_number)}</td><td>${s.year}</td><td>${formatPrice(s.price)}</td></tr>`;
-        }
-        html += `</tbody></table></div></div>`;
-        document.getElementById('content').innerHTML = html;
+    initGlobalSearch(query => {
+        if (!query) { loadTree(); return; }
+        const link = document.querySelector('[onclick="navigateAdmin(event, loadSets)"]');
+        if (link) setActiveNav(link);
+        sessionStorage.setItem('adminPage', 'loadSets');
+        loadSets(query);
     });
     // loadTree();
     // Восстанавливаем последний раздел

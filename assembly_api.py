@@ -9,6 +9,7 @@ from assembly_models import AssemblyConfiguration
 from assembly_service import assembly_service as svc
 from config_api import handle
 from config_service import ConfigError
+from models import Product
 
 router = APIRouter(prefix="/assembly", tags=["ПР8. Конструктор сборок"])
 _get_db = None
@@ -131,4 +132,7 @@ def configuration(product_id: int, db: Session = Depends(get_db)):
     c = db.query(AssemblyConfiguration).filter_by(изделие_id=product_id).first()
     if not c:
         raise ConfigError("Конфигурация сборки не найдена")
-    return {"изделие_id": c.изделие_id, "шаблон_id": c.шаблон_id, "снимок": c.снимок}
+    product = db.get(Product, c.изделие_id)
+    return {"изделие_id": c.изделие_id, "шаблон_id": c.шаблон_id, "снимок": c.снимок,
+            "изделие": svc.product_json(product),
+            "параметры": c.снимок.get("описание_параметров") or svc.parameters(db, product.класс_id)}

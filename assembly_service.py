@@ -429,7 +429,8 @@ class AssemblyService:
             db.add(BOMItem(изделие_id=variant.id, компонент_id=pid, расход=count, для_количества=1,
                            ед_изм_id=db.get(Product, pid).ед_изм_id, флаг_базы=True,
                            вид_позиции="БАЗА", порядковый_номер=i))
-        db.add(AssemblyConfiguration(шаблон_id=t.id, изделие_id=variant.id, снимок=report))
+        snapshot = {**report, "описание_параметров": self.parameters(db, root.класс_id)}
+        db.add(AssemblyConfiguration(шаблон_id=t.id, изделие_id=variant.id, снимок=snapshot))
         item = None
         if order:
             db.flush()

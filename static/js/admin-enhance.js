@@ -194,6 +194,7 @@ function normalizeAdminValueByType(fieldId, type) {
 }
 
 let classParamDefinitions = [];
+let displayedClassParameters = [];
 
 function selectedClassParamDefinition() {
     const id = parseInt(getVal('classParamParam'), 10);
@@ -229,6 +230,7 @@ async function showCreateCategoryModal() {
     document.getElementById('catName').value = '';
     document.getElementById('catParentId').value = '';
     document.getElementById('catSortOrder').value = '0';
+    document.getElementById('catNodeType').value = 'промежуточный';
     openModal('createCategoryModal');
 }
 
@@ -469,7 +471,7 @@ async function showAddHORoleModal(typeId) {
 // Обёртки create/update с валидацией
 async function createCategory() {
     if (!validateCategoryForm()) return;
-    const data = { name: getVal('catName'), sort_order: parseInt(getVal('catSortOrder') || '0', 10) };
+    const data = { name: getVal('catName'), node_type: getVal('catNodeType'), sort_order: parseInt(getVal('catSortOrder') || '0', 10) };
     const pid = getVal('catParentId');
     if (pid) data.parent_id = parseInt(pid, 10);
     try {
@@ -822,14 +824,15 @@ async function addHORole() {
 async function loadClassifierTools() {
     showLoading();
     try {
-        await loadCategoriesList();
+        const [, units] = await Promise.all([loadCategoriesList(), apiRequest('/bom/units')]);
         const opts = buildCategorySelectOptions(REF_CACHE.categories, '— выберите узел —');
         document.getElementById('content').innerHTML = `
             <div class="card">
                 <div class="card-header"><i class="fas fa-screwdriver-wrench"></i> Сервис классификатора</div>
                 <div class="card-body">
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6"><label class="form-label">Узел</label><select class="form-select" id="toolNodeId">${opts}</select></div>
+                        <div class="col-md-6"><label class="form-label">Узел</label><select class="form-select" id="toolNodeId" onchange="selectClassifierBaseUnit()">${opts}</select></div>
+                        <div class="col-md-6"><label class="form-label" for="toolBaseUnit">Базовая единица класса</label><div class="input-group"><select class="form-select" id="toolBaseUnit"><option value="">— выберите —</option>${units.map(unit => `<option value="${unit.id}">${escapeHtml(unit.наименование)} (${escapeHtml(unit.обозначение)})</option>`).join('')}</select><button class="btn btn-outline-primary" onclick="setClassifierBaseUnit()">Сохранить</button></div></div>
                     </div>
                     <div class="d-flex flex-wrap gap-2 mb-3">
                         <button class="btn btn-outline-primary" onclick="showCategoryInfo('descendants')"><i class="fas fa-sitemap"></i> Потомки</button>
@@ -864,12 +867,19 @@ async function loadClassifierTools() {
     } catch (e) { showError(e.message); }
 }
 
+function selectClassifierBaseUnit() {
+    const node = REF_CACHE.categories.find(category => category.id === Number(getVal('toolNodeId')));
+    document.getElementById('toolBaseUnit').value = node?.base_unit_id ?? '';
+}
+
 async function setClassifierBaseUnit() {
     const nodeId = getVal('toolNodeId');
     const baseId = getVal('toolBaseUnit');
     if (!nodeId || !baseId) return showToast('Выберите узел и укажите ID единицы', 'error');
     try {
         await apiRequest(`/categories/${nodeId}/base-unit`, 'PUT', { base_ei_id: parseInt(baseId, 10) });
+        const node = REF_CACHE.categories.find(category => category.id === Number(nodeId));
+        if (node) node.base_unit_id = Number(baseId);
         showToast('Базовая единица установлена');
     } catch (e) { showToast(e.message, 'error'); }
 }
@@ -878,27 +888,12 @@ async function showCategoryInfo(kind) {
     const nodeId = getVal('toolNodeId');
     if (!nodeId) return showToast('Выберите узел', 'error');
     const titleMap = {
-        descendants: 'Прямые потомки (дети) узла',
+        descendants: 'Все потомки узла',
         ancestors: 'Родители узла',
         terminals: 'Терминальные классы'
     };
     try {
-        let rows;
-        if (kind === 'descendants') {
-            // Берём только прямых детей из уже загруженного списка категорий
-            const cats = await apiRequest('/categories');
-            rows = cats
-                .filter(c => c.parent_id === parseInt(nodeId, 10))
-                .map(c => ({
-                    id: c.id,
-                    название: c.name,
-                    тип_элемента: c.node_type,
-                    родительский_id: c.parent_id,
-                    уровень: 1
-                }));
-        } else {
-            rows = await apiRequest(`/categories/${nodeId}/${kind}`);
-        }
+        const rows = await apiRequest(`/categories/${nodeId}/${kind}`);
         renderClassifierToolRows(titleMap[kind], rows);
     } catch (e) { showToast(e.message, 'error'); }
 }
@@ -1001,12 +996,13 @@ async function loadClassParametersTable() {
     box.innerHTML = '<div class="spinner-border spinner-border-sm"></div>';
     try {
         const params = await apiRequest(`/classes/${classId}/parameters`);
-        let html = '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Код</th><th>Имя</th><th>Тип</th><th>Ограничения</th><th>Источник</th><th></th></tr></thead><tbody>';
+        displayedClassParameters = params;
+        let html = '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Код</th><th>Имя</th><th>Тип</th><th>Ограничения</th><th>Группа</th><th>Источник</th><th></th></tr></thead><tbody>';
         for (const p of params) {
             const own = String(p.класс_источник) === String(classId);
-            html += `<tr><td><code>${escapeHtml(p.обозначение)}</code></td><td>${escapeHtml(p.полное_имя)}</td><td>${escapeHtml(p.тип_параметра)}</td><td>${p.мин_значение ?? '—'} … ${p.макс_значение ?? '—'}${p.обязательный ? ' · обяз.' : ''}</td><td>${own ? 'этот класс' : 'родитель ' + p.класс_источник}</td><td>${own ? `<button class="btn btn-sm btn-outline-danger" onclick="removeParamFromClassAdmin(${p.param_class_id})"><i class="fas fa-unlink"></i></button>` : ''}</td></tr>`;
+            html += `<tr><td><code>${escapeHtml(p.обозначение)}</code></td><td>${escapeHtml(p.полное_имя)}</td><td>${escapeHtml(p.тип_параметра)}</td><td>${p.мин_значение ?? '—'} … ${p.макс_значение ?? '—'}${p.обязательный ? ' · обяз.' : ''}</td><td>${escapeHtml(p.группа || '—')}</td><td>${own ? 'этот класс' : 'родитель ' + p.класс_источник}</td><td>${own ? `<button class="btn btn-sm btn-outline-primary me-1" onclick="editClassParameter(${p.param_class_id})">Изменить</button><button class="btn btn-sm btn-outline-danger" aria-label="Отвязать параметр" onclick="removeParamFromClassAdmin(${p.param_class_id})"><i class="fas fa-unlink"></i></button>` : ''}</td></tr>`;
         }
-        html += params.length ? '</tbody></table></div>' : '<tr><td colspan="6" class="text-muted text-center">Параметры не привязаны</td></tr></tbody></table></div>';
+        html += params.length ? '</tbody></table></div>' : '<tr><td colspan="7" class="text-muted text-center">Параметры не привязаны</td></tr></tbody></table></div>';
         box.innerHTML = html;
     } catch (e) { box.innerHTML = `<div class="alert alert-danger">${escapeHtml(e.message)}</div>`; }
 }
@@ -1040,6 +1036,47 @@ async function addParamToClassAdmin() {
         showToast('Параметр привязан к классу');
         loadClassParametersTable();
     } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function editClassParameter(bindingId) {
+    const binding = displayedClassParameters.find(parameter => parameter.param_class_id === bindingId);
+    if (!binding) return;
+    try {
+        const numeric = ['INTEGER', 'REAL'].includes(binding.тип_параметра);
+        const defaultField = await buildParamValueControl(binding, 'classBindingDefault', binding.значение_по_умолчанию);
+        const body = `<form>
+            ${numeric ? `<label class="form-label" for="classBindingMin">Минимум</label><input id="classBindingMin" class="form-control mb-2" type="number" step="any" value="${binding.мин_значение ?? ''}">
+                <label class="form-label" for="classBindingMax">Максимум</label><input id="classBindingMax" class="form-control mb-2" type="number" step="any" value="${binding.макс_значение ?? ''}">` : ''}
+            <label class="form-label" for="classBindingDefault">Значение по умолчанию</label>${defaultField}
+            <label class="form-label mt-2" for="classBindingGroup">Группа</label><input id="classBindingGroup" class="form-control" maxlength="100">
+            <label class="form-check mt-2"><input id="classBindingRequired" class="form-check-input" type="checkbox" ${binding.обязательный ? 'checked' : ''}> Обязательный</label>
+            <button type="submit" class="btn btn-primary mt-2">Сохранить</button>
+        </form>`;
+        const modal = showAdminDynamicModal('Параметр класса', body);
+        modal.querySelector('#classBindingGroup').value = binding.группа ?? '';
+        const form = modal.querySelector('form');
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const val = id => form.querySelector('#' + id)?.value.trim() || null;
+            const bound = id => val(id) === null ? null : Number(val(id));
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                await apiRequest(`/classes/parameters/${bindingId}`, 'PUT', {
+                    мин_значение: bound('classBindingMin'), макс_значение: bound('classBindingMax'),
+                    значение_по_умолчанию: val('classBindingDefault'), группа: val('classBindingGroup'),
+                    обязательный: form.querySelector('#classBindingRequired').checked
+                });
+                invalidateClassParamsCache();
+                bootstrap.Modal.getInstance(modal)?.hide();
+                showToast('Параметр обновлён');
+                loadClassParametersTable();
+            } catch (error) {
+                showToast(error.message, 'error');
+                button.disabled = false;
+            }
+        });
+    } catch (error) { showToast(error.message, 'error'); }
 }
 
 async function removeParamFromClassAdmin(paramClassId) {
@@ -1236,6 +1273,30 @@ async function updateEnumeration() {
     } catch (e) { showToast(e.message, 'error'); }
 }
 
+let editedEnumMetadata = {};
+
+function enumValueMetadata(prefix, original = {}) {
+    return {...original, unit: getVal(prefix + 'EnumValueUnit') || null, icon: getVal(prefix + 'EnumValueIcon') || null};
+}
+
+function showAddEnumValueModal(id) {
+    document.getElementById('currentEnumId').value = id;
+    for (const suffix of ['', 'Order', 'Unit', 'Icon']) document.getElementById('newEnumValue' + suffix).value = '';
+    openModal('addEnumValueModal');
+}
+
+async function editEnumValueFromList(enumId, valueId) {
+    try {
+        const values = await apiRequest(`/enumerations/${enumId}/values`);
+        const value = values.find(item => item.id === valueId);
+        if (!value) return showToast('Значение не найдено', 'error');
+        editedEnumMetadata = value.extra_data ?? {};
+        document.getElementById('editEnumValueUnit').value = editedEnumMetadata.unit ?? '';
+        document.getElementById('editEnumValueIcon').value = editedEnumMetadata.icon ?? '';
+        showEditEnumValueModal(value.id, enumId, value.value, value.sort_order);
+    } catch (error) { showToast(error.message, 'error'); }
+}
+
 async function addEnumValue() {
     if (!runValidation([() => V.text('newEnumValue', 'Значение')])) return;
     const enumId = document.getElementById('currentEnumId').value;
@@ -1243,6 +1304,7 @@ async function addEnumValue() {
     try {
         await apiRequest(`/enumerations/${enumId}/values`, 'POST', {
             value: getVal('newEnumValue'),
+            extra_data: enumValueMetadata('new'),
             sort_order: order ? parseInt(order, 10) : null,
         });
         showToast('Значение добавлено');
@@ -1257,6 +1319,7 @@ async function updateEnumValue() {
     try {
         await apiRequest(`/enum-values/${id}`, 'PUT', {
             value: getVal('editEnumValue'),
+            extra_data: enumValueMetadata('edit', editedEnumMetadata),
             sort_order: parseInt(getVal('editEnumValueOrder') || '0', 10),
         });
         showToast('Значение обновлено');
@@ -1331,7 +1394,7 @@ async function showEditSetModal(id) {
     } catch (e) { showToast(e.message, 'error'); }
 }
 
-loadSets = async function() {
+loadSets = async function(query = '') {
     showLoading();
     try {
         await preloadAdminRefs();
@@ -1354,6 +1417,7 @@ loadSets = async function() {
                     <div class="table-responsive"><table class="table table-bordered" id="adminSetsTable"><thead><tr><th>ID</th><th>Название</th><th>Каталог</th><th>Год</th><th>Цена</th><th>Деталей</th><th>Действия</th></tr></thead><tbody></tbody></table></div>
                 </div>
             </div>`;
+        document.getElementById('adminSetText').value = query;
         await applyAdminSetsFilter();
     } catch (e) { showError(e.message); }
 };
@@ -1512,7 +1576,7 @@ loadEnumValuesAll = async function() {
                 </div>
                 <div class="table-responsive"><table class="table table-sm"><thead><tr><th>ID</th><th>Значение</th><th>Порядок</th><th>Действия</th></tr></thead><tbody>`;
             for (const v of values) {
-                html += `<tr><td>${v.id}</td><td>${escapeHtml(v.value)}</td><td><input type="number" class="form-control form-control-sm enum-order-input" data-enum-id="${e.id}" data-value-id="${v.id}" value="${v.sort_order}" min="0"></td><td class="action-buttons"><button class="btn btn-sm btn-warning me-1" onclick="showEditEnumValueModal(${v.id}, ${e.id}, '${escapeHtml(v.value).replace(/'/g, '&#39;')}', ${v.sort_order})"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteEnumValue(${v.id})"><i class="fas fa-trash"></i></button></td></tr>`;
+                html += `<tr><td>${v.id}</td><td>${escapeHtml([v.extra_data?.icon, v.value, v.extra_data?.unit].filter(Boolean).join(' '))}</td><td><input type="number" class="form-control form-control-sm enum-order-input" data-enum-id="${e.id}" data-value-id="${v.id}" value="${v.sort_order}" min="0"></td><td class="action-buttons"><button class="btn btn-sm btn-warning me-1" onclick="editEnumValueFromList(${e.id}, ${v.id})"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="deleteEnumValue(${v.id})"><i class="fas fa-trash"></i></button></td></tr>`;
             }
             html += `</tbody></table></div></div></div>`;
         }
@@ -1545,6 +1609,44 @@ showEnumValues = async function(enumId) {
     } catch (e) { showToast(e.message, 'error'); }
 };
 
+async function showHOTypeTemplate(typeId) {
+    try {
+        const [roles, parameters, catalog] = await Promise.all([
+            apiRequest(`/ho-types/${typeId}/roles`),
+            apiRequest(`/ho-types/${typeId}/parameters`),
+            apiRequest('/parameters')
+        ]);
+        const assigned = new Set(parameters.map(parameter => parameter.параметр_id));
+        const body = `<h6>Роли</h6><ul>${roles.map(role => `<li>${escapeHtml(role.название)}</li>`).join('') || '<li>Роли не заданы</li>'}</ul>
+            <h6>Параметры</h6><ul>${parameters.map(parameter => `<li>${escapeHtml(parameter.полное_имя)}${parameter.обязательный ? ' (обязательный)' : ''}</li>`).join('') || '<li>Параметры не заданы</li>'}</ul>
+            <form id="hoTemplateParameterForm">
+                <label class="form-label" for="hoTemplateParameter">Добавить параметр</label>
+                <select class="form-select" id="hoTemplateParameter" required><option value="">— выберите —</option>${catalog.filter(parameter => !assigned.has(parameter.id)).map(parameter => `<option value="${parameter.id}">${escapeHtml(parameter.полное_имя)}</option>`).join('')}</select>
+                <label class="form-check mt-2"><input class="form-check-input" id="hoTemplateRequired" type="checkbox"> Обязательный</label>
+                <button class="btn btn-primary mt-2" type="submit">Добавить</button>
+            </form>`;
+        const modal = showAdminDynamicModal('Шаблон операции', body);
+        const form = modal.querySelector('form');
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                await apiRequest(`/ho-types/${typeId}/parameters`, 'POST', {
+                    параметр_id: Number(form.querySelector('select').value),
+                    обязательный: form.querySelector('input').checked
+                });
+                bootstrap.Modal.getInstance(modal)?.hide();
+                showToast('Параметр добавлен');
+                showHOTypeTemplate(typeId);
+            } catch (error) {
+                showToast(error.message, 'error');
+                button.disabled = false;
+            }
+        });
+    } catch (error) { showToast(error.message, 'error'); }
+}
+
 async function showHOOpsDetails(opId) {
     try {
         const d = await apiRequest(`/ho-operations/${opId}`);
@@ -1557,15 +1659,15 @@ async function showHOOpsDetails(opId) {
         let body = `<p><strong>Тип:</strong> ${escapeHtml(d.тип_название || '—')} · <strong>Номер:</strong> ${escapeHtml(d.номер_документа || '')} · <strong>Сумма:</strong> ${formatPrice(d.сумма)}</p>`;
         body += '<div class="row g-3"><div class="col-lg-4"><h6>Роли</h6>';
         for (const role of roles) {
-            const assigned = (d.роли || []).find(r => r.роль === role.название);
+            const assigned = (d.роли || []).find(r => r.роль_id === role.id);
             body += `<div class="border rounded p-2 mb-2"><label class="form-label small">${escapeHtml(role.название)}</label>
-                <select class="form-select form-select-sm ho-role-select" data-role-id="${role.id}">
+                <select class="form-select form-select-sm ho-role-select" data-role-id="${role.id}" data-original="${assigned?.субъект_id ?? ''}">
                     <option value="">— не назначен —</option>${subjects.map(s => `<option value="${s.id}"${String(assigned?.субъект_id || '') === String(s.id) ? ' selected' : ''}>${escapeHtml(s.наименование)}</option>`).join('')}
                 </select></div>`;
         }
         body += '</div><div class="col-lg-4"><h6>Параметры операции</h6>';
         for (const param of params) {
-            const cur = (d.параметры || []).find(p => p.обозначение === param.обозначение);
+            const cur = (d.параметры || []).find(p => p.параметр_хо_id === param.hoparam_id);
             body += `<div class="form-field mb-2"><label class="form-label small">${escapeHtml(param.полное_имя)}${param.обязательный ? ' *' : ''}</label><div id="hoParamWrap_${param.hoparam_id}"></div></div>`;
         }
         body += '</div><div class="col-lg-4"><h6>Добавить позицию</h6><div class="form-field mb-2"><label class="form-label small">Изделие</label><select class="form-select form-select-sm" id="hoItemProduct"><option value="">— выберите —</option>';
@@ -1578,9 +1680,9 @@ async function showHOOpsDetails(opId) {
         body += '</ul>';
         const modal = showAdminDynamicModal('Детали операции', body, `<button class="btn btn-primary" onclick="saveHoDetailsAdmin(${opId})"><i class="fas fa-save"></i> Сохранить роли и параметры</button>`);
         for (const param of params) {
-            const cur = (d.параметры || []).find(p => p.обозначение === param.обозначение);
+            const cur = (d.параметры || []).find(p => p.параметр_хо_id === param.hoparam_id);
             const wrap = modal.querySelector(`#hoParamWrap_${param.hoparam_id}`);
-            if (wrap) wrap.innerHTML = await buildParamValueControl(param, `hoParam_${param.hoparam_id}`, cur?.значение ?? '');
+            if (wrap) wrap.innerHTML = await buildParamValueControl(param, `hoParam_${param.hoparam_id}`, cur?.значение_перечисление_id ?? cur?.значение ?? '');
         }
     } catch (e) { showToast(e.message, 'error'); }
 }
@@ -1589,10 +1691,10 @@ async function saveHoDetailsAdmin(opId) {
     try {
         const modal = document.querySelector('.modal.show');
         for (const sel of modal.querySelectorAll('.ho-role-select')) {
-            if (sel.value) {
+            if (sel.value !== sel.dataset.original) {
                 await apiRequest(`/ho-operations/${opId}/actors`, 'PUT', {
                     роль_хо_id: parseInt(sel.dataset.roleId, 10),
-                    субъект_хо_id: parseInt(sel.value, 10),
+                    субъект_хо_id: sel.value ? Number(sel.value) : null,
                 });
             }
         }

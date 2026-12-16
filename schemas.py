@@ -1,6 +1,6 @@
 # schemas.py
 from pydantic import BaseModel, Field
-from typing import Optional, List, Any, Dict
+from typing import Optional, List, Any, Dict, Literal
 from datetime import datetime
 
 # Category schemas
@@ -10,7 +10,7 @@ class CategoryBase(BaseModel):
     sort_order: Optional[int] = None
 
 class CategoryCreate(CategoryBase):
-    pass
+    node_type: Literal["промежуточный", "терминальный"] = "промежуточный"
 
 class CategoryResponse(CategoryBase):
     id: int
@@ -231,13 +231,15 @@ class ParameterResponse(BaseModel):
         from_attributes = True
 
 # ParameterClass schemas
-class ParameterClassCreate(BaseModel):
-    параметр_id: int
+class ParameterClassUpdate(BaseModel):
     мин_значение: Optional[float] = None
     макс_значение: Optional[float] = None
     значение_по_умолчанию: Optional[str] = None
     обязательный: bool = False
     группа: Optional[str] = Field(None, max_length=100)
+
+class ParameterClassCreate(ParameterClassUpdate):
+    параметр_id: int
 
 class ParameterClassResponse(BaseModel):
     id: int
@@ -358,7 +360,7 @@ class HOOperationResponse(BaseModel):
 # Назначение роли
 class HORoleAssignmentCreate(BaseModel):
     роль_хо_id: int
-    субъект_хо_id: int
+    субъект_хо_id: Optional[int] = Field(...)
 
 # Значение параметра ХО
 class HOParameterValueCreate(BaseModel):
