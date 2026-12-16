@@ -17,7 +17,7 @@ async function loadAssembly(preferredId = null) {
         document.getElementById('content').innerHTML = `
             <div class="page-header"><h1><i class="fas fa-puzzle-piece"></i> Конструктор сборок</h1>
             <p class="subtitle">Подберите компоненты LEGO — совместимость проверяется при каждом изменении</p></div>
-            <div class="card-panel mb-3"><div class="card-panel-body d-flex gap-2 flex-wrap align-items-center">
+            <div class="card-panel mb-3 overflow-visible"><div class="card-panel-body d-flex gap-2 flex-wrap align-items-center">
                 <label for="asmTemplate">Шаблон сборки</label>
                 <select id="asmTemplate" class="form-select w-auto" onchange="asmSelect(Number(this.value))">
                 <option value="">Выберите шаблон</option>${list.map(t => `<option value="${t.id}">${asmEscape(t.наименование)}</option>`).join('')}</select>
