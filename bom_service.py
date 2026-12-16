@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from assembly_models import AssemblyConfiguration
 from models import BOMItem, Classificator, Product, SpecChange, UnitOfMeasure
 
 PRODUCT_KINDS = ["МАТЕРИАЛ", "КОМПЛЕКТУЮЩЕЕ", "ДЕТАЛЬ", "УЗЕЛ", "КОМПЛЕКС"]
@@ -120,6 +121,7 @@ class BOMService:
         if not p:
             return None
         d = self._product_dict(db, p)
+        d["сохранённая_сборка"] = db.query(AssemblyConfiguration.id).filter_by(изделие_id=product_id).first() is not None
         d["модификации"] = [
             {"id": m.id, "наименование": m.наименование, "артикул": m.артикул}
             for m in db.query(Product).filter(Product.базовое_изделие_id == p.id).order_by(Product.id).all()

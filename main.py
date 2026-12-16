@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from typing import List, Optional, Dict, Any
 
 from config import config
-from models import Base, Classificator, Theme, AgeCategory, PartType, Set, Part, Minifigure, Product, ParameterClass, Parameter, HOOperation
+from models import Base, Classificator, Theme, AgeCategory, PartType, Set, Part, Minifigure, Product, ParameterClass, Parameter, HOOperation, HOType, HORole, Subject
 from schemas import *
 from lego_classifier import LegoClassifier
 import re
@@ -211,7 +211,7 @@ def get_categories(db: Session = Depends(get_db)):
 @app.post("/categories", tags=["Классификатор"], response_model=OperationResult)
 def create_category(data: CategoryCreate, db: Session = Depends(get_db)):
     """Создать новую категорию"""
-    result = classifier.add_node(db, data.name, "промежуточный", data.parent_id, sort_order=data.sort_order)
+    result = classifier.add_node(db, data.name, data.node_type, data.parent_id, sort_order=data.sort_order)
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["message"])
     return result
@@ -670,6 +670,18 @@ def add_param_to_class(class_id: int, data: ParameterClassCreate, db: Session = 
         raise HTTPException(status_code=400, detail=result["message"])
     return result
 
+@app.put("/classes/parameters/{param_class_id}", tags=["Параметры"], response_model=OperationResult)
+def update_class_parameter(param_class_id: int, data: ParameterClassUpdate, db: Session = Depends(get_db)):
+    binding = db.get(ParameterClass, param_class_id)
+    if binding is None:
+        raise HTTPException(status_code=404, detail="Привязка параметра к классу не найдена")
+    if data.мин_значение is not None and data.макс_значение is not None and data.мин_значение > data.макс_значение:
+        raise HTTPException(status_code=422, detail="Минимум должен быть не больше максимума")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(binding, field, value)
+    db.commit()
+    return {"success": True, "message": "Привязка обновлена"}
+
 @app.delete("/classes/parameters/{param_class_id}", tags=["Параметры"], response_model=OperationResult)
 def remove_param_from_class(param_class_id: int, db: Session = Depends(get_db)):
     """Удалить привязку параметра к классу"""
@@ -875,19 +887,6 @@ def get_subtree(node_id: int, db: Session = Depends(get_db)):
     # Строим дерево от этого узла
     trees = classifier.build_category_tree(db, root_id=node_id)
     return trees[0] if trees else None
-
-@app.get("/sets")
-def get_all_sets(skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
-    return classifier.get_all_sets(db, skip, limit)
-
-@app.delete("/sets/{set_id}")
-def delete_set(set_id: int, db: Session = Depends(get_db)):
-    set_obj = db.query(Set).filter(Set.id == set_id).first()
-    if not set_obj:
-        raise HTTPException(404, "Set not found")
-    db.delete(set_obj)
-    db.commit()
-    return {"success": True}
 
 @app.get("/ho-operations")
 def list_ho_operations(db: Session = Depends(get_db)):
@@ -1151,6 +1150,16 @@ def update_ho_type(type_id: int, data: HOTypeCreate, db: Session = Depends(get_d
     ho_type = db.query(HOType).filter(HOType.id == type_id).first()
     if not ho_type:
         raise HTTPException(status_code=404, detail="Тип ХО не найден")
+    parent_id = data.родительский_id
+    visited = {type_id}
+    while parent_id is not None:
+        if parent_id in visited:
+            raise HTTPException(status_code=400, detail="Выбранный родитель создаёт цикл типов ХО")
+        visited.add(parent_id)
+        parent = db.get(HOType, parent_id)
+        if parent is None:
+            raise HTTPException(status_code=400, detail="Родительский тип ХО не найден")
+        parent_id = parent.родительский_id
     try:
         ho_type.название = data.название
         ho_type.родительский_id = data.родительский_id

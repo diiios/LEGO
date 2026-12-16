@@ -20,9 +20,10 @@ from abc import ABC, abstractmethod
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from assembly_models import AssemblyConfiguration, AssemblyTemplate
 from config_models import (ActualParameter, Constant, ConstraintFunction, FunctionArgument, FunctionCall, Order,
                            OrderItem, ProductConstraint)
 from models import (Classificator, EnumValue, Enumeration, Parameter, ParameterClass, ParameterValue, Product,
@@ -681,7 +682,7 @@ class ConfigService:
         cls = {c.id: c.название for c in db.query(Classificator).all()}
         return [{"id": p.id, "наименование": p.наименование, "артикул": p.артикул, "класс": cls.get(p.класс_id),
                  "тип_изделия": p.тип_изделия, "вид_конфигурации": p.вид_конфигурации, "цена": p.цена,
-                 "шаблон_id": p.шаблон_id}
+                 "класс_id": p.класс_id, "шаблон_id": p.шаблон_id}
                 for p in q.order_by(Product.вид_конфигурации, Product.наименование).all()]
 
     def set_kind(self, db: Session, product_id: int, kind: str, price: Optional[float]) -> Dict[str, Any]:
@@ -694,6 +695,8 @@ class ConfigService:
         if p.вид_конфигурации == "ВАРИАНТ":
             raise ConfigError("Вариант исполнения нельзя перевести в другой вид")
         if kind == "ПРОСТОЕ" and p.вид_конфигурации == "ТИПОВОЕ":
+            if db.query(AssemblyTemplate.id).filter_by(изделие_id=p.id).first():
+                raise ConfigError("Изделие используется в конструкторе сборок ПР8 — сначала удалите шаблон сборки")
             if db.query(Product).filter(Product.шаблон_id == p.id).count():
                 raise ConfigError("По шаблону уже созданы варианты исполнения — снять признак нельзя")
             if db.query(ProductConstraint).filter(ProductConstraint.изделие_id == p.id).count():
@@ -1129,13 +1132,18 @@ class ConfigService:
         o = self._order(db, oid)
         s = db.get(Subject, o.заказчик_id)
         items = []
+        product_ids = [item.изделие_id for item in o.items]
+        assemblies = set(db.scalars(
+            select(AssemblyConfiguration.изделие_id).where(AssemblyConfiguration.изделие_id.in_(product_ids))
+        )) if product_ids else set()
         for it in o.items:
             p = db.get(Product, it.изделие_id)
             params = self.variant_card(db, p.id)["параметры"] if p.вид_конфигурации == "ВАРИАНТ" else []
             items.append({"id": it.id, "номер": it.номер, "изделие_id": p.id, "изделие": p.наименование,
                           "артикул": p.артикул, "вид_конфигурации": p.вид_конфигурации, "шаблон_id": p.шаблон_id,
                           "шаблон": db.get(Product, p.шаблон_id).наименование if p.шаблон_id else None,
-                          "параметры": params, "количество": it.количество, "цена": it.цена,
+                          "параметры": params, "сохранённая_сборка": p.id in assemblies,
+                          "количество": it.количество, "цена": it.цена,
                           "стоимость": it.количество * it.цена})
         total = db.execute(text("SELECT order_total(:o)"), {"o": o.id}).scalar()
         return {"id": o.id, "номер": o.номер, "дата_регистрации": o.дата_регистрации,

@@ -433,16 +433,15 @@ async function loadProductsFilter() {
         const classOpts = buildCategorySelectOptions(cats, '— выберите класс —');
         document.getElementById('content').innerHTML = `
             <div class="page-header"><h1>Изделия (склад)</h1><p class="subtitle">Товары с артикулом и настраиваемыми параметрами — для учёта и продажи</p></div>
-            ${entityInfoHtml('product')}
             <div class="filter-panel">
                 <div class="filter-title"><i class="fas fa-sliders-h"></i> Поиск по классу и параметрам из справочника</div>
                 <div class="filter-grid">
                     <div class="form-field"><label class="form-label" for="fProdClass">Класс изделия *</label><select class="form-select" id="fProdClass" onchange="onUserProductClassChange()">${classOpts}</select>
-                    <div class="form-hint">Обязательно для поиска. Узел из «Классификатора» подставится сюда. Параметры фильтра — только для выбранного класса.</div></div>
+                    <div class="form-hint">Класс можно выбрать здесь или в «Классификаторе».</div></div>
                 </div>
                 <div class="filter-condition-card" id="productParamFilterSection">
                     <div class="condition-title">Параметры изделия</div>
-                    <p class="form-hint mb-2">Список параметров зависит от класса (не весь справочник). Добавьте условия — изделие должно соответствовать <strong>всем</strong> сразу.</p>
+                    <p class="form-hint mb-2">Изделие должно соответствовать всем добавленным условиям.</p>
                     <div id="productFiltersList" class="product-filters-list mb-3"></div>
                     <div class="filter-builder-box">
                         <div class="filter-builder-title">Новое условие</div>

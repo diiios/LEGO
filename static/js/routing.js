@@ -13,7 +13,6 @@ let tmState = {
 };
 
 const TM_TABS = [
-    ['route', 'fa-route', 'Маршрут'],
     ['find', 'fa-sitemap', 'Полный маршрут (FIND_TM)'],
     ['materials', 'fa-boxes-stacked', 'Материалы (SUM_MR)'],
     ['labor', 'fa-users-gear', 'Трудовые ресурсы (TR_TO)'],
@@ -145,7 +144,6 @@ async function tmSelectProduct(id, tab) {
             <div class="bom-actions">
                 ${p.тип_изделия !== 'МАТЕРИАЛ' && !purchase ? `<button class="btn btn-sm btn-success" onclick="tmShowOperationModal(${p.id}, 'ТЕХ')"><i class="fas fa-plus"></i> Операция</button>` : ''}
                 ${!r.operations.length && ['МАТЕРИАЛ', 'КОМПЛЕКТУЮЩЕЕ'].includes(p.тип_изделия) ? `<button class="btn btn-sm btn-outline-info" onclick="tmShowOperationModal(${p.id}, 'ЗАКУПКА')"><i class="fas fa-cart-shopping"></i> Позиция закупки</button>` : ''}
-                ${p.позиций_спецификации && r.operations.some(o => !o.закупка) ? `<button class="btn btn-sm btn-outline-primary" onclick="tmShowBuildModal(${p.id})" title="Компоненты спецификации (задание 5) становятся входными ресурсами операции"><i class="fas fa-wand-magic-sparkles"></i> Входные ресурсы по спецификации</button>` : ''}
             </div>`;
         box.innerHTML = `
         <div class="card-panel">
@@ -165,7 +163,14 @@ async function tmSelectProduct(id, tab) {
             ${r.used_by.length ? `<div class="bom-mods-line"><span class="text-muted">Входной ресурс для:</span>
                 ${r.used_by.map(u => `<a href="#" class="bom-chip" onclick="event.preventDefault(); tmSelectProduct(${u.id}, 'route')"><i class="fas fa-arrow-right"></i> ${escapeHtml(u.наименование)}</a>`).join('')}</div>` : ''}
             <ul class="nav nav-tabs bom-tabs px-3">
-                ${TM_TABS.map(([k, ic, t]) => `<li class="nav-item"><a href="#" class="nav-link ${tmState.tab === k ? 'active' : ''} ${noCalc && k !== 'route' ? 'disabled' : ''}" onclick="event.preventDefault(); tmSelectProduct(${p.id}, '${k}')"><i class="fas ${ic}"></i> ${t}</a></li>`).join('')}
+                <li class="nav-item"><button type="button" class="nav-link ${tmState.tab === 'route' ? 'active' : ''}" onclick="tmSelectProduct(${p.id}, 'route')"><i class="fas fa-route"></i> Маршрут</button></li>
+                ${noCalc ? '' : `<li class="nav-item dropdown">
+                    <button type="button" class="nav-link dropdown-toggle ${tmState.tab === 'route' ? '' : 'active'}" data-bs-toggle="dropdown" aria-expanded="false">
+                        Расчёты и полный маршрут${tmState.tab === 'route' ? '' : ' · ' + TM_TABS.find(([key]) => key === tmState.tab)[2]}
+                    </button>
+                    <div class="dropdown-menu">${TM_TABS.map(([key, icon, title]) => `<button type="button" class="dropdown-item ${tmState.tab === key ? 'active' : ''}"
+                        onclick="tmSelectProduct(${p.id}, '${key}')"><i class="fas ${icon}"></i> ${title}</button>`).join('')}</div>
+                </li>`}
             </ul>
             <div class="card-panel-body" id="tmTabBody"></div>
         </div>`;
@@ -214,18 +219,20 @@ function tmRouteHtml(r) {
                                  <span>Тпз = <b>${bomNum(o.тпз, 3)}</b> мин</span><span>Тшт = <b>${bomNum(o.тшт, 4)}</b> мин</span>`}
                     </div>
                 </div>
-                <div class="tm-op-actions"><button class="btn btn-sm btn-outline-dark" title="Расчёт на q: ресурсы, трудоёмкость, стоимость" onclick="tmShowOpCalc(${o.id})"><i class="fas fa-calculator"></i></button>
-                ${TM_READONLY ? '' : `
-                    <button class="btn btn-sm btn-outline-success" title="Добавить входной ресурс" onclick="tmShowInputModal(${o.id}, ${p.id})"><i class="fas fa-right-to-bracket"></i></button>
-                    <button class="btn btn-sm btn-outline-secondary" title="Назначить инструмент / оснастку" onclick="tmShowToolLinkModal(${o.id})"><i class="fas fa-screwdriver-wrench"></i></button>
-                    <button class="btn btn-sm btn-outline-info" title="${typ ? 'Изменить параметры типового ТП' : 'Применить типовой ТП'}" onclick="tmShowApplyTypicalModal(${o.id}, ${o.типовой_тп_id || 'null'})"><i class="fas fa-feather"></i></button>
-                    <button class="btn btn-sm btn-outline-primary" title="Изменить операцию" onclick='tmShowOperationModal(${p.id}, "ТЕХ", ${JSON.stringify({ ...o, inputs: [], типовые_операции: [], типовые_ресурсы: [], tools: [], параметры: [] }).replace(/'/g, "&#39;")})'><i class="fas fa-edit"></i></button>
-                    <button class="btn btn-sm btn-outline-danger" title="Удалить операцию" onclick="tmDeleteOperation(${o.id})"><i class="fas fa-trash"></i></button>`}</div>
+                <div class="tm-op-actions"><button class="btn btn-sm btn-outline-dark" onclick="tmShowOpCalc(${o.id})"><i class="fas fa-calculator"></i> Расчёт</button>
+                ${TM_READONLY ? '' : courseworkActionMenu('Действия', `
+                    <button type="button" class="dropdown-item" onclick="tmShowInputModal(${o.id}, ${p.id})">Добавить входной ресурс</button>
+                    ${p.позиций_спецификации ? `<button type="button" class="dropdown-item" onclick="tmShowBuildModal(${p.id}, ${o.id})">Сформировать ресурсы из BOM</button>` : ''}
+                    <button type="button" class="dropdown-item" onclick="tmShowToolLinkModal(${o.id})">Назначить инструмент или оснастку</button>
+                    <button type="button" class="dropdown-item" onclick="tmShowApplyTypicalModal(${o.id}, ${o.типовой_тп_id || 'null'})">${typ ? 'Изменить параметры типового ТП' : 'Применить типовой ТП'}</button>
+                    ${typ ? `<button type="button" class="dropdown-item" onclick="tmRemoveTypical(${o.id})">Отвязать типовой ТП</button>` : ''}
+                    <button type="button" class="dropdown-item" onclick='tmShowOperationModal(${p.id}, "ТЕХ", ${JSON.stringify({ ...o, inputs: [], типовые_операции: [], типовые_ресурсы: [], tools: [], параметры: [] }).replace(/'/g, "&#39;")})'>Изменить операцию</button>
+                    <button type="button" class="dropdown-item text-danger" onclick="tmDeleteOperation(${o.id})">Удалить операцию</button>`)}</div>
             </div>`;
         if (typ) {
             html += `<div class="tm-sub"><div class="tm-sub-title"><i class="fas fa-feather"></i> Типовой ТП: значения параметров
                     ${o.параметры.map(x => `<span class="tm-param">${escapeHtml(x.обозначение)} = <b>${bomNum(x.значение)}</b> ${escapeHtml(x.ед_изм || '')}</span>`).join('')}
-                    ${TM_READONLY ? '' : `<button class="btn btn-link btn-sm p-0 ms-2" onclick="tmRemoveTypical(${o.id})">отвязать</button>`}</div>
+                    </div>
                 <table class="data-table tm-mini"><thead><tr><th>№</th><th>Типовая операция</th><th>ГРЦ</th><th>Профессия, разряд</th><th class="text-end">Тпз, мин</th><th class="text-end">Тшт, мин</th></tr></thead><tbody>
                 ${o.типовые_операции.map(t => `<tr><td>${tmOpNo(t.номер)}</td><td>${escapeHtml(t.наименование)}</td><td>${escapeHtml(t.грц || '—')}</td><td>${escapeHtml(t.профессия || '—')}${t.квалификация ? ', ' + escapeHtml(t.квалификация) : ''}</td><td class="text-end">${bomNum(t.тпз, 3)}</td><td class="text-end">${bomNum(t.тшт, 5)}</td></tr>`).join('')}
                 </tbody></table></div>`;
@@ -549,20 +556,26 @@ async function tmShowApplyTypicalModal(opId, currentTp) {
         m.querySelector('#tmTpPreview').innerHTML = '';
         if (!id) { box.innerHTML = ''; return; }
         const t = await apiRequest(`/tm/typical/${id}`);
-        box.innerHTML = `<div class="row g-3">${t.params.map(p => `<div class="col-md-6 form-field"><label class="form-label" for="tmTpv${p.id}">${escapeHtml(p.обозначение)} — ${escapeHtml(p.наименование)}, ${escapeHtml(p.ед_изм || '')}</label>
-            <input type="number" class="form-control tm-tpv" data-id="${p.id}" id="tmTpv${p.id}" step="any" value="${current[p.id] ?? p.по_умолчанию ?? ''}">
-            <div class="form-hint">допустимо ${p.мин ?? '−∞'} … ${p.макс ?? '+∞'}</div></div>`).join('')}</div>
-            <button class="btn btn-sm btn-outline-secondary mt-2" type="button" id="tmTpCalc"><i class="fas fa-calculator"></i> Рассчитать нормы</button>`;
-        m.querySelector('#tmTpCalc').addEventListener('click', () => tmPreviewTypical(id, m.querySelector('#tmTpPreview')));
+        box.innerHTML = tmTypicalParameterFields(t.params, current, 'tmTpv') +
+            '<button class="btn btn-sm btn-outline-secondary mt-2" type="button" id="tmTpCalc">Рассчитать нормы</button>';
+        m.querySelector('#tmTpCalc').addEventListener('click', () => tmPreviewTypical(id, m.querySelector('#tmTpPreview'), box));
     };
     m.querySelector('#tmTp').addEventListener('change', load);
     if (currentTp) load();
 }
 
-function tmCollectParamValues() {
+function tmTypicalParameterFields(params, values, prefix) {
+    return `<div class="row g-3">${params.map(p => `<div class="col-md-6 form-field">
+        <label class="form-label" for="${prefix}${p.id}">${escapeHtml(p.обозначение)} — ${escapeHtml(p.наименование)}${p.ед_изм ? ', ' + escapeHtml(p.ед_изм) : ''}</label>
+        <input type="number" class="form-control tm-tpv" data-id="${p.id}" id="${prefix}${p.id}" step="any"
+            value="${values[p.id] ?? p.по_умолчанию ?? ''}" ${p.мин != null ? `min="${p.мин}"` : ''} ${p.макс != null ? `max="${p.макс}"` : ''}>
+        <div class="form-hint">Допустимо: ${p.мин ?? '−∞'} … ${p.макс ?? '+∞'}</div></div>`).join('')}</div>`;
+}
+
+function tmCollectParamValues(container) {
     const vals = {};
     let ok = true;
-    document.querySelectorAll('.tm-tpv').forEach(el => {
+    container.querySelectorAll('.tm-tpv').forEach(el => {
         const raw = el.value.replace(',', '.').trim();
         if (!raw || !isFinite(Number(raw))) { bomFieldError(el.id, 'Введите число'); ok = false; return; }
         vals[el.dataset.id] = Number(raw);
@@ -570,8 +583,8 @@ function tmCollectParamValues() {
     return ok ? vals : null;
 }
 
-async function tmPreviewTypical(tpId, box) {
-    const vals = tmCollectParamValues();
+async function tmPreviewTypical(tpId, box, fields) {
+    const vals = tmCollectParamValues(fields);
     if (!vals) return;
     try {
         const r = await apiRequest(`/tm/typical/${tpId}/preview`, 'POST', { значения: vals });
@@ -586,7 +599,7 @@ async function tmPreviewTypical(tpId, box) {
 async function tmApplyTypical(btn, opId) {
     const tp = tmVal('tmTp');
     if (!tp) { bomFieldError('tmTp', 'Выберите типовой ТП'); return; }
-    const vals = tmCollectParamValues();
+    const vals = tmCollectParamValues(document.getElementById('tmTpParams'));
     if (!vals) return;
     try { const r = await apiRequest(`/tm/operations/${opId}/typical`, 'POST', { тп_id: tp, значения: vals }); showToast(r.message); bomCloseModal(btn); await tmRefresh(); }
     catch (e) { showToast(e.message, 'error'); }
@@ -598,27 +611,36 @@ async function tmRemoveTypical(opId) {
     catch (e) { showToast(e.message, 'error'); }
 }
 
-async function tmShowBuildModal(productId) {
-    const r = await apiRequest(`/tm/products/${productId}/route`);
+async function tmShowBuildModal(productId, operationId) {
+    let r;
+    try {
+        r = await apiRequest(`/tm/products/${productId}/route`);
+    } catch (e) {
+        showToast(e.message, 'error');
+        return;
+    }
     const ops = r.operations.filter(o => !o.закупка);
     const body = `<p>Компоненты действующей спецификации изделия (задание 5, с учётом модификаций) будут назначены входными ресурсами выбранной операции.
         Нормы расхода берутся из спецификации; для покупных компонентов без маршрута автоматически создаётся позиция закупки.</p>
         <div class="form-field"><label class="form-label" for="tmBuildOp">Операция-получатель</label><select class="form-select" id="tmBuildOp">
-        ${ops.map(o => `<option value="${o.id}">${tmOpNo(o.номер)} ${escapeHtml(o.наименование)}</option>`).join('')}</select></div><div id="tmBuildResult" class="mt-3"></div>`;
+        ${ops.map(o => `<option value="${o.id}" ${o.id === operationId ? 'selected' : ''}>${tmOpNo(o.номер)} ${escapeHtml(o.наименование)}</option>`).join('')}</select></div><div id="tmBuildResult" class="mt-3"></div>`;
     bomModal('Входные ресурсы по спецификации', body, `<button class="btn btn-primary" onclick="tmBuildFromBom(this, ${productId})"><i class="fas fa-wand-magic-sparkles"></i> Сформировать</button>`);
 }
 
 async function tmBuildFromBom(btn, productId) {
+    btn.disabled = true;
     try {
         const r = await apiRequest(`/tm/products/${productId}/build-from-bom?operation_id=${tmVal('tmBuildOp')}`, 'POST');
         document.getElementById('tmBuildResult').innerHTML = `<div class="alert alert-success small mb-0"><b>${escapeHtml(r.message)}</b>
             ${r.добавлено.length ? `<div>Добавлено: ${r.добавлено.map(escapeHtml).join(', ')}</div>` : ''}
             ${r.обновлено.length ? `<div>Обновлено: ${r.обновлено.map(escapeHtml).join(', ')}</div>` : ''}
             ${r.пропущено.length ? `<div class="text-muted">Пропущено: ${r.пропущено.map(escapeHtml).join('; ')}</div>` : ''}</div>`;
-        btn.disabled = true;
         tmState.products = await apiRequest('/tm/products');
         tmSelectProduct(productId, 'route');
-    } catch (e) { showToast(e.message, 'error'); }
+    } catch (e) {
+        btn.disabled = false;
+        showToast(e.message, 'error');
+    }
 }
 
 /* ================================== Типовые ТП (Flyweight) ================================== */
@@ -631,7 +653,10 @@ async function loadTmTypical() {
     showLoading();
     try {
         await tmLoadRefs(true);
-        const list = await apiRequest('/tm/typical');
+        const [list, stats] = await Promise.all([
+            apiRequest('/tm/typical'),
+            TM_READONLY ? null : apiRequest('/tm/typical/stats').catch(() => null)
+        ]);
         if (!tmState.typicalId || !list.some(t => t.id === tmState.typicalId)) tmState.typicalId = list[0]?.id || null;
         document.getElementById('content').innerHTML = `
         <div class="page-header">
@@ -648,7 +673,16 @@ async function loadTmTypical() {
                     <span class="bom-product-text"><span class="bom-product-name">${escapeHtml(t.обозначение)} ${escapeHtml(t.наименование)}</span>
                     <span class="bom-product-meta">${t.операций} оп. · ${t.параметров} пар. · ${t.ресурсов} рес.</span></span>
                     <span class="bom-product-flags"><span class="badge bg-light text-dark border" title="Применений">${t.применений}</span></span></button>`).join('') || '<div class="empty-state py-4"><p>Нет типовых ТП</p></div>'}
-                </div></div></div></div>
+                </div>
+                ${stats ? `<details class="small mt-3"><summary>Статистика использования</summary>
+                    <dl class="mb-0 mt-2">
+                        <dt>Типовых процессов и применений</dt><dd>${stats.типовых_тп} / ${stats.применений}</dd>
+                        <dt>Строк норм хранится</dt><dd>${stats.строк_норм_хранится}</dd>
+                        <dt>Строк при хранении для каждой операции</dt><dd>${stats.строк_без_приспособленца}</dd>
+                        <dt>Значений параметров</dt><dd>${stats.значений_параметров}</dd>
+                        <dt>Объектов в пуле и запросов к фабрике</dt><dd>${stats.объектов_в_пуле} / ${stats.запросов_к_фабрике}</dd>
+                    </dl></details>` : ''}
+                </div></div></div>
             <div class="col-xxl-9 col-lg-8"><div id="tmTypDetail"></div></div>
         </div>`;
         if (tmState.typicalId) await tmRenderTypical(tmState.typicalId);
@@ -668,6 +702,13 @@ async function tmRenderTypical(id) {
                 <button class="btn btn-sm btn-outline-danger" onclick="tmDeleteTypical(${t.id})"><i class="fas fa-trash"></i> Удалить</button></div>`}
         </div>
         <div class="card-panel-body">
+            <details class="mb-3"><summary>Предварительный расчёт норм</summary>
+                <form class="mt-2" onsubmit="event.preventDefault(); tmPreviewTypical(${t.id}, this.querySelector('[role=status]'), this)">
+                    ${tmTypicalParameterFields(t.params, {}, 'tmPreviewParam')}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary mt-2">Рассчитать нормы</button>
+                    <div role="status"></div>
+                </form>
+            </details>
             <div class="tm-sub-title"><i class="fas fa-sliders-h"></i> Параметры ТПП ${TM_READONLY ? '' : `<button class="btn btn-link btn-sm p-0 ms-2" onclick="tmShowTypicalParamModal(${t.id})">+ добавить</button>`}</div>
             <table class="data-table tm-mini mb-3"><thead><tr><th>Обозначение</th><th>Наименование</th><th>ЕИ</th><th class="text-end">Мин</th><th class="text-end">Макс</th><th class="text-end">По умолчанию</th>${TM_READONLY ? '' : '<th></th>'}</tr></thead><tbody>
             ${t.params.map(p => `<tr><td><b>${escapeHtml(p.обозначение)}</b></td><td>${escapeHtml(p.наименование)}</td><td>${escapeHtml(p.ед_изм || '—')}</td><td class="text-end">${bomNum(p.мин)}</td><td class="text-end">${bomNum(p.макс)}</td><td class="text-end">${bomNum(p.по_умолчанию)}</td>${del('param', p.id)}</tr>`).join('')}
@@ -800,10 +841,12 @@ function tmShowOpCalc(opId) {
     const body = `<div class="row g-2 align-items-end mb-3">
         <div class="col-md-5 form-field"><label class="form-label" for="ocQty">Количество результата операции, шт. *</label>
             <input type="number" class="form-control" id="ocQty" min="1" step="1" value="${tmState.qty}"></div>
+        <div class="col-md-4"><label class="form-label" for="ocMode">Что рассчитать</label>
+            <select class="form-select" id="ocMode"><option value="all">Полный расчёт</option><option value="resources">Только нормы расхода</option></select></div>
         <div class="col-md-3"><button class="btn btn-primary w-100" onclick="tmRunOpCalc(${opId})"><i class="fas fa-calculator"></i> Рассчитать</button></div></div>
         <div id="ocResult"></div>`;
     bomModal('Расчёт операции на заданное количество', body, '', 'modal-xl');
-    setTimeout(() => tmRunOpCalc(opId), 300);
+    tmRunOpCalc(opId);
 }
 
 async function tmRunOpCalc(opId) {
@@ -811,11 +854,14 @@ async function tmRunOpCalc(opId) {
     if (q == null) return;
     const out = document.getElementById('ocResult');
     try {
-        const r = await apiRequest(`/tm/operations/${opId}/calc?quantity=${q}`);
+        const resourcesOnly = document.getElementById('ocMode').value === 'resources';
+        const path = `/tm/operations/${opId}/${resourcesOnly ? 'mr' : 'calc'}?quantity=${q}`;
+        const r = await apiRequest(path);
+        const resources = resourcesOnly ? r.items : r.ресурсы;
         let html = `<div class="fw-semibold mb-2">${escapeHtml(r.операция)} — на ${bomNum(q)} шт.</div>`;
-        if (r.вид === 'ЗАКУПКА') {
+        if (!resourcesOnly && r.вид === 'ЗАКУПКА') {
             html += `<div class="tm-stats mb-2"><div class="tm-stat"><span>${tmMoney(r.стоимость)}</span>Стоимость(q), руб. = цена ${tmMoney(r.цена)} × ${bomNum(q)}</div></div>`;
-        } else {
+        } else if (!resourcesOnly) {
             html += `<div class="tm-sub-title mb-1"><i class="fas fa-clock"></i> Трудоёмкость(q) = (Тпз + Тшт × q) / 60</div>
                 <div class="table-responsive"><table class="data-table bom-calc-table"><thead><tr><th>Этап</th><th>ГРЦ</th><th>Профессия, разряд</th><th class="text-end">Тпз, мин</th><th class="text-end">Тшт, мин</th><th class="text-end">Нормо-ч (= машино-ч)</th><th class="text-end">Оплата, руб.</th><th class="text-end">Оборудование, руб.</th></tr></thead><tbody>
                 ${r.этапы.map(e => `<tr><td>${escapeHtml(e.этап || 'операция целиком')}</td><td>${escapeHtml(e.грц || '—')}</td><td>${escapeHtml(e.профессия)}, ${escapeHtml(e.квалификация)}</td>
@@ -824,8 +870,8 @@ async function tmRunOpCalc(opId) {
                 </tbody><tfoot><tr><td colspan="5" class="text-end fw-bold">Итого:</td><td class="text-end fw-bold">${bomNum(r.часы, 3)}</td><td class="text-end fw-bold">${tmMoney(r.оплата)}</td><td class="text-end fw-bold">${tmMoney(r.затраты_оборудования)}</td></tr></tfoot></table></div>`;
         }
         html += `<div class="tm-sub-title mt-3 mb-1"><i class="fas fa-right-to-bracket"></i> Требуемые ресурсы(q) — MR_Q</div>
-            ${r.ресурсы.length ? `<div class="table-responsive"><table class="data-table bom-calc-table"><thead><tr><th>Входной ресурс</th><th class="text-end">Норма</th><th class="text-end">Для кол-ва</th><th class="text-end">Требуется на q</th><th>ЕИ</th><th>Источник</th></tr></thead><tbody>
-            ${r.ресурсы.map(i => `<tr><td>${escapeHtml(i.изделие)} <span class="bom-sku">${escapeHtml(i.артикул || '')}</span></td><td class="text-end">${bomNum(i.норма)}</td><td class="text-end">${bomNum(i.для_количества)}</td>
+            ${resources.length ? `<div class="table-responsive"><table class="data-table bom-calc-table"><thead><tr><th>Входной ресурс</th><th class="text-end">Норма</th><th class="text-end">Для кол-ва</th><th class="text-end">Требуется на q</th><th>ЕИ</th><th>Источник</th></tr></thead><tbody>
+            ${resources.map(i => `<tr><td>${escapeHtml(i.изделие)} <span class="bom-sku">${escapeHtml(i.артикул || '')}</span></td><td class="text-end">${bomNum(i.норма)}</td><td class="text-end">${bomNum(i.для_количества)}</td>
                 <td class="text-end fw-bold">${bomNum(i.количество, 4)}</td><td>${escapeHtml(i.ед_изм || '—')}</td><td>${tmSourceBadge(i.источник)}</td></tr>`).join('')}
             </tbody></table></div>` : '<div class="text-muted small">У этой строки маршрута нет входных ресурсов</div>'}`;
         out.innerHTML = html;

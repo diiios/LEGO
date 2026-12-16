@@ -68,7 +68,7 @@ async function loadCfgTemplates() {
         <div class="row g-3">
             <div class="col-xxl-3 col-lg-4"><div class="card-panel">
                 <div class="card-panel-header"><span><i class="fas fa-list"></i> Типовые изделия</span>
-                    ${CFG_ADMIN ? `<button class="btn btn-sm btn-success" title="Сделать изделие типовым" onclick="cfgShowMakeTemplate()"><i class="fas fa-plus"></i></button>` : ''}</div>
+                    ${CFG_ADMIN ? `<button class="btn btn-sm btn-success" onclick="cfgShowMakeTemplate()"><i class="fas fa-plus"></i> Сделать типовым</button>` : ''}</div>
                 <div class="card-panel-body"><div class="bom-product-list">
                 ${list.map(t => `<button class="bom-product-item ${t.id === cfgState.templateId ? 'active' : ''}" onclick="cfgState.templateId=${t.id}; loadCfgTemplates()">
                     <span class="bom-product-icon cfg-icon-tpl"><i class="fas fa-sliders"></i></span>
@@ -84,6 +84,8 @@ async function loadCfgTemplates() {
 async function cfgRenderTemplate(id) {
     const box = document.getElementById('cfgTplDetail');
     const t = await apiRequest(`/cfg/templates/${id}`);
+    if (!box?.isConnected || cfgState.templateId !== id) return;
+    if (cfgState.proto?.шаблон_id !== id) cfgState.proto = null;
     cfgState.tpl = t;
     const cp = t.параметры_класса;
     box.innerHTML = `<div class="card-panel">
@@ -294,7 +296,7 @@ async function loadCfgFunctions() {
             ${g.items.map(f => `<tr><td><code>${escapeHtml(f.сигнатура)}</code></td><td>${escapeHtml(f.наименование)}${f.описание ? `<div class="small text-muted">${escapeHtml(f.описание)}</div>` : ''}</td>
                 <td>${f.составная ? `<code class="cfg-expr">${escapeHtml(f.тело.текст)}</code>` : `<span class="badge bg-light text-dark border">${escapeHtml(f.оператор)}</span>`}</td>
                 <td class="small">${escapeHtml(f.тип || '')}</td><td class="text-end">${f.вызовов}</td>
-                <td class="actions text-nowrap"><button class="btn btn-sm btn-outline-info" title="Вычислить (EVAL_FUNCTION)" onclick="cfgShowEvalModal(${f.id})"><i class="fas fa-calculator"></i></button>
+                <td class="actions text-nowrap"><button class="btn btn-sm btn-outline-info" onclick="cfgShowEvalModal(${f.id})"><i class="fas fa-calculator"></i> Вычислить</button>
                 ${CFG_ADMIN && f.составная ? `<button class="btn btn-sm btn-outline-danger" title="Удалить" onclick="cfgDeleteFunction(${f.id})"><i class="fas fa-trash"></i></button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-muted">нет</td></tr>'}
             </tbody></table>`).join('')}</div></div>`;
         cfgState.functions = list;
@@ -322,10 +324,24 @@ function cfgEvalRows() {
                 <div class="col-8">${cfgEvalInput(a, k)}</div></div>`);
     });
     const rep = f.аргументы.some(a => a.повторяемый);
-    return rows.join('') + (rep ? `<button class="btn btn-sm btn-link p-0" onclick="cfgState.evalReps++; document.getElementById('evRows').innerHTML = cfgEvalRows()">+ ещё значение</button>` : '');
+    return rows.join('') + (rep ? `<button class="btn btn-sm btn-link p-0" onclick="cfgAddEvalArg()">+ ещё значение</button>` : '');
 }
+function cfgAddEvalArg() {
+    const rows = document.getElementById('evRows');
+    const values = [...rows.querySelectorAll('.cfg-eval')].map(field => field.value);
+    const repeated = cfgState.evalFn.аргументы.findIndex(arg => arg.повторяемый);
+    values.splice(repeated + cfgState.evalReps, 0, '');
+    cfgState.evalReps++;
+    rows.innerHTML = cfgEvalRows();
+    rows.querySelectorAll('.cfg-eval').forEach((field, index) => {
+        if (index !== repeated + cfgState.evalReps - 1) field.value = values[index];
+    });
+    rows.querySelectorAll('.cfg-eval')[repeated + cfgState.evalReps - 1].focus();
+}
+
 async function cfgShowEvalModal(fid) {
-    await cfgRefs();
+    try { await cfgRefs(); }
+    catch (e) { showToast(e.message, 'error'); return; }
     const f = cfgState.functions.find(x => x.id === fid);
     cfgState.evalFn = f; cfgState.evalReps = 2;
     const body = `<div class="mb-2"><code>${escapeHtml(f.сигнатура)}</code> – ${escapeHtml(f.наименование)}
@@ -421,13 +437,16 @@ async function cfgRenderOrder(id) {
             <div class="bom-subtitle"><span><i class="fas fa-building"></i> ${escapeHtml(o.заказчик)}</span><span><i class="fas fa-calendar"></i> от ${cfgDate(o.дата_регистрации)}</span>
             <span><i class="fas fa-flag-checkered"></i> срок ${cfgDate(o.срок_изготовления)}</span>${o.контактное_лицо ? `<span><i class="fas fa-user"></i> ${escapeHtml(o.контактное_лицо)} ${escapeHtml(o.телефон || '')}</span>` : ''}</div></div>
             <div class="bom-actions">
-                ${draft ? `<button class="btn btn-sm btn-success" onclick="cfgShowConfigureModal()"><i class="fas fa-wand-magic-sparkles"></i> Вариант исполнения</button>
-                    <button class="btn btn-sm btn-outline-success" onclick="cfgShowAddItemModal()"><i class="fas fa-plus"></i> Изделие</button>` : ''}
-                <button class="btn btn-sm btn-outline-dark" onclick="cfgShowDocument()"><i class="fas fa-print"></i> Бланк заказа</button>
-                ${CFG_ADMIN ? (draft ? `<button class="btn btn-sm btn-primary" onclick="cfgSetStatus('СОГЛАСОВАН')"><i class="fas fa-check-double"></i> Согласовать</button>`
-                                     : `<button class="btn btn-sm btn-outline-secondary" onclick="cfgSetStatus('ЧЕРНОВИК')"><i class="fas fa-rotate-left"></i> В черновик</button>`) : ''}
-                ${draft ? `<button class="btn btn-sm btn-outline-primary" title="Изменить реквизиты" onclick="cfgShowOrderModal(true)"><i class="fas fa-edit"></i></button>
-                    <button class="btn btn-sm btn-outline-danger" title="Удалить заказ" onclick="cfgDeleteOrder()"><i class="fas fa-trash"></i></button>` : ''}
+                ${draft ? courseworkActionMenu('Добавить позицию', `
+                    <button type="button" class="dropdown-item" onclick="cfgShowAddItemModal()">Выбрать готовое изделие</button>
+                    <button type="button" class="dropdown-item" onclick="cfgShowConfigureModal()">Настроить новый вариант</button>`, 'btn-success') : ''}
+                ${CFG_ADMIN && draft && o.позиции.length ? `<button class="btn btn-sm btn-primary" onclick="cfgSetStatus('СОГЛАСОВАН')"><i class="fas fa-check-double"></i> Согласовать</button>` : ''}
+                ${draft || CFG_ADMIN ? courseworkActionMenu('Действия', `
+                    <button type="button" class="dropdown-item" onclick="cfgShowDocument()">Бланк заказа</button>
+                    ${draft ? `<button type="button" class="dropdown-item" onclick="cfgShowOrderModal(true)">Изменить реквизиты</button>
+                        <button type="button" class="dropdown-item text-danger" onclick="cfgDeleteOrder()">Удалить заказ</button>`
+                      : `<button type="button" class="dropdown-item" onclick="cfgSetStatus('ЧЕРНОВИК')">Вернуть в черновик</button>`}`)
+                  : '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="cfgShowDocument()">Бланк заказа</button>'}
             </div></div>
         ${o.примечание ? `<div class="small text-muted mb-2"><i class="fas fa-note-sticky"></i> ${escapeHtml(o.примечание)}</div>` : ''}
         <div class="tm-sub-title mt-2"><i class="fas fa-list-ol"></i> Позиции заказа</div>
@@ -435,8 +454,9 @@ async function cfgRenderOrder(id) {
         ${o.позиции.map(p => `<tr><td>${p.номер}</td><td>${escapeHtml(p.шаблон || p.изделие)}<div class="small text-muted">${escapeHtml(p.артикул || '')} ${cfgKindBadge(p.вид_конфигурации)}</div></td>
             <td>${p.параметры.length ? p.параметры.map(x => `<span class="cfg-pv">${escapeHtml(x.обозначение)} = <b>${escapeHtml(x.текст)}</b></span>`).join('') : '<span class="text-muted">—</span>'}</td>
             <td class="text-end">${cfgNum(p.количество)}</td><td class="text-end">${cfgMoney(p.цена)}</td><td class="text-end fw-semibold">${cfgMoney(p.стоимость)}</td>
-            <td class="actions text-nowrap">${p.вид_конфигурации === 'ВАРИАНТ' ? `<button class="btn btn-sm btn-outline-info" title="Значения параметров" onclick="cfgShowVariant(${p.изделие_id})"><i class="fas fa-eye"></i></button>` : ''}
-            ${draft ? `${p.вид_конфигурации === 'ВАРИАНТ' ? `<button class="btn btn-sm btn-outline-secondary" title="Копия с изменением (прототип)" onclick="cfgShowConfigureModal(${p.изделие_id})"><i class="fas fa-clone"></i></button>` : ''}
+            <td class="actions text-nowrap">${p.сохранённая_сборка ? `<button type="button" class="btn btn-sm btn-outline-info" onclick="asmShowConfiguration(${p.изделие_id})">Сборка</button>`
+              : p.вид_конфигурации === 'ВАРИАНТ' ? `<button class="btn btn-sm btn-outline-info" title="Значения параметров" onclick="cfgShowVariant(${p.изделие_id})"><i class="fas fa-eye"></i></button>` : ''}
+            ${draft ? `${p.вид_конфигурации === 'ВАРИАНТ' && !p.сохранённая_сборка ? `<button class="btn btn-sm btn-outline-secondary" title="Копия с изменением (прототип)" onclick="cfgShowConfigureModal(${p.изделие_id})"><i class="fas fa-clone"></i></button>` : ''}
                 <button class="btn btn-sm btn-outline-primary" title="Изменить количество" onclick="cfgEditQty(${p.id}, ${p.количество})"><i class="fas fa-edit"></i></button>
                 <button class="btn btn-sm btn-outline-danger" title="Удалить позицию" onclick="cfgDeleteItem(${p.id})"><i class="fas fa-trash"></i></button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="text-muted">Позиций нет – добавьте изделие или вариант исполнения</td></tr>'}
         </tbody><tfoot><tr><td colspan="5" class="text-end fw-bold">Сумма заказа:</td><td class="text-end fw-bold">${cfgMoney(o.сумма)}</td><td></td></tr></tfoot></table></div>
@@ -486,12 +506,18 @@ async function cfgDeleteOrder() {
     catch (e) { showToast(e.message, 'error'); }
 }
 async function cfgShowAddItemModal() {
-    const [simple, variants] = await Promise.all([apiRequest('/cfg/products?вид=ПРОСТОЕ'), apiRequest('/cfg/products?вид=ВАРИАНТ')]);
+    let simple, variants;
+    try {
+        [simple, variants] = await Promise.all([apiRequest('/cfg/products?вид=ПРОСТОЕ'), apiRequest('/cfg/products?вид=ВАРИАНТ')]);
+    } catch (e) {
+        showToast(e.message, 'error');
+        return;
+    }
     const opt = p => `<option value="${p.id}">${escapeHtml(p.наименование)} (${escapeHtml(p.артикул || '—')}) · ${cfgMoney(p.цена)} руб.</option>`;
     const body = `<div class="alert alert-light border small"><i class="fas fa-info-circle text-primary"></i> В заказ добавляется изделие без конфигурации или уже созданный вариант исполнения.
-            Новый вариант задаётся кнопкой «Вариант исполнения»; типовое изделие (шаблон) в заказ не добавляется.</div>
+            Чтобы задать значения параметров перед добавлением, выберите «Настроить новый вариант» в меню «Добавить позицию».</div>
         <div class="form-field mb-3"><label class="form-label" for="itProd">Изделие *</label><select class="form-select" id="itProd"><option value="">— выберите —</option>
-        <optgroup label="Изделия без конфигурации">${simple.filter(p => p.цена).map(opt).join('')}</optgroup>
+        <optgroup label="Изделия без конфигурации">${simple.map(opt).join('')}</optgroup>
         <optgroup label="Варианты исполнения">${variants.map(opt).join('')}</optgroup></select></div>
         <div class="form-field"><label class="form-label" for="itQty">Количество *</label><input type="number" class="form-control" id="itQty" min="1" step="1" value="1"></div>`;
     bomModal('Добавить изделие в заказ', body, `<button class="btn btn-primary" onclick="cfgAddItem(this)"><i class="fas fa-plus"></i> Добавить</button>`);
@@ -507,26 +533,52 @@ async function cfgAddItem(btn) {
 
 /* ----- задание варианта исполнения в заказе (CHECK_CONSTRAINTS → CREATE_VARIANT → ADD_TO_ORDER) ----- */
 async function cfgShowConfigureModal(protoVariantId = null) {
-    const templates = await apiRequest('/cfg/templates');
-    let proto = null;
-    if (protoVariantId) proto = await apiRequest(`/cfg/variants/${protoVariantId}`);
+    let templates, proto;
+    try {
+        [templates, proto] = await Promise.all([
+            apiRequest('/cfg/templates'),
+            protoVariantId ? apiRequest(`/cfg/variants/${protoVariantId}`) : null
+        ]);
+    } catch (e) {
+        showToast(e.message, 'error');
+        return;
+    }
+    if (!templates.length) {
+        showToast('Сначала сделайте изделие типовым в разделе «Типовые изделия».', 'error');
+        return;
+    }
     const tplId = proto ? proto.шаблон_id : templates[0]?.id;
     const body = `${proto ? `<div class="alert alert-info py-2 small"><i class="fas fa-clone"></i> Копия с изменением: прототип – <b>${escapeHtml(proto.наименование)}</b></div>` : ''}
         <div class="row g-3 mb-2"><div class="col-md-8 form-field"><label class="form-label" for="cfTpl">Типовое изделие (шаблон) *</label><select class="form-select" id="cfTpl" ${proto ? 'disabled' : ''} onchange="cfgConfLoad()">
             ${templates.map(t => `<option value="${t.id}" ${t.id === tplId ? 'selected' : ''}>${escapeHtml(t.наименование)} (${escapeHtml(t.артикул || '')})</option>`).join('')}</select></div>
         <div class="col-md-4 form-field"><label class="form-label" for="cfQty">Количество *</label><input type="number" class="form-control" id="cfQty" min="1" step="1" value="${proto ? 1 : 100}"></div></div>
         <div id="cfParams"></div>
-        <button class="btn btn-sm btn-outline-primary mt-3" onclick="cfgConfCheck()"><i class="fas fa-list-check"></i> Проверить ограничения</button>
+        <button class="btn btn-sm btn-outline-primary mt-3" id="cfCheckButton" onclick="cfgConfCheck()" disabled><i class="fas fa-list-check"></i> Проверить ограничения</button>
         <div id="cfCheck" class="mt-2"></div>`;
-    bomModal('Задание варианта исполнения', body, `<button class="btn btn-primary" onclick="cfgConfAdd(this)"><i class="fas fa-cart-plus"></i> Добавить в заказ</button>`, 'modal-xl');
+    bomModal('Задание варианта исполнения', body, `<button class="btn btn-primary" id="cfAdd" onclick="cfgConfAdd(this)" disabled><i class="fas fa-cart-plus"></i> Добавить в заказ</button>`, 'modal-xl');
     cfgState.confProto = proto;
     await cfgConfLoad();
 }
 async function cfgConfLoad() {
-    const id = document.getElementById('cfTpl').value;
-    cfgState.confParams = await apiRequest(`/cfg/templates/${id}/config-params`);
-    document.getElementById('cfParams').innerHTML = cfgParamInputs(cfgState.confParams, cfgState.confProto ? cfgState.confProto.значения : {}, 'cf');
-    document.getElementById('cfCheck').innerHTML = '';
+    const select = document.getElementById('cfTpl');
+    const box = document.getElementById('cfParams');
+    const out = document.getElementById('cfCheck');
+    const buttons = [document.getElementById('cfAdd'), document.getElementById('cfCheckButton')];
+    const id = select.value;
+    const token = String(Number(select.dataset.load || 0) + 1);
+    select.dataset.load = token;
+    buttons.forEach(button => { button.disabled = true; });
+    box.textContent = 'Загрузка параметров…';
+    out.textContent = '';
+    try {
+        const params = await apiRequest(`/cfg/templates/${id}/config-params`);
+        if (!select.isConnected || select.dataset.load !== token) return;
+        cfgState.confParams = params;
+        box.innerHTML = cfgParamInputs(params, cfgState.confProto?.значения ?? {}, 'cf');
+        buttons.forEach(button => { button.disabled = false; });
+    } catch (e) {
+        if (select.dataset.load === token) box.textContent = e.message;
+    }
 }
 async function cfgConfCheck() {
     const id = document.getElementById('cfTpl').value;
@@ -537,14 +589,18 @@ async function cfgConfAdd(btn) {
     const q = bomPositiveNumber('cfQty', 'Количество');
     if (q == null) return;
     const proto = cfgState.confProto;
+    const select = document.getElementById('cfTpl');
+    btn.disabled = true;
+    select.disabled = true;
     try {
         const r = await apiRequest(`/cfg/orders/${cfgState.orderId}/configure`, 'POST', {
             изделие_id: proto ? proto.id : Number(document.getElementById('cfTpl').value), значения: cfgReadValues(cfgState.confParams, 'cf'), количество: q });
         bomCloseModal(btn); showToast(`Добавлено: ${r.вариант.наименование}`); loadCfgOrders();
     } catch (e) {
-        await cfgConfCheck();
-        if (!document.querySelector('#cfCheck .alert-danger'))
-            document.getElementById('cfCheck').insertAdjacentHTML('afterbegin', `<div class="alert alert-danger py-2"><i class="fas fa-triangle-exclamation"></i> ${escapeHtml(e.message)}</div>`);
+        const result = btn.closest('.modal').querySelector('#cfCheck');
+        result.innerHTML = `<div class="alert alert-danger py-2">${escapeHtml(e.message)}</div>`;
+        btn.disabled = false;
+        select.disabled = Boolean(proto);
     }
 }
 async function cfgEditQty(itemId, q) {

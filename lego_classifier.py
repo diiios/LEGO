@@ -174,13 +174,14 @@ class LegoClassifier:
             WITH RECURSIVE descendants AS (
                 SELECT id, название, тип_элемента, родительский_id
                 FROM классификатор WHERE id = :node_id
-                UNION ALL
+                UNION
                 SELECT c.id, c.название, c.тип_элемента, c.родительский_id
                 FROM классификатор c INNER JOIN descendants d ON c.родительский_id = d.id
             )
             SELECT id, название, тип_элемента, родительский_id
-            FROM descendants WHERE тип_элемента IN ('терминальный', 'набор') ORDER BY название
-            WHERE тип_элемента IN ('терминальный', 'набор', 'мини_фигурка') ORDER BY название
+            FROM descendants
+            WHERE тип_элемента IN ('терминальный', 'набор', 'мини_фигурка')
+            ORDER BY название
         """)
         result = db.execute(sql, {"node_id": node_id})
         return [dict(row._mapping) for row in result]
@@ -384,7 +385,8 @@ class LegoClassifier:
             "name": c.название,
             "node_type": c.тип_элемента,
             "parent_id": c.родительский_id,
-            "sort_order": c.порядок_сортировки
+            "sort_order": c.порядок_сортировки,
+            "base_unit_id": c.базовая_ед_измерения
         } for c in categories]
     
     def get_all_sets(self, db: Session) -> List[Dict[str, Any]]:
@@ -396,7 +398,8 @@ class LegoClassifier:
             "catalog_number": s.номер_по_каталогу,
             "year": s.год_выпуска,
             "price": s.цена,
-            "parts_count": s.количество_деталей
+            "parts_count": s.количество_деталей,
+            "theme_id": s.id_тематики
         } for s in sets]
     
     def get_all_parts(self, db: Session) -> List[Dict[str, Any]]:
@@ -841,6 +844,7 @@ class LegoClassifier:
                 "полное_имя": param.полное_имя,
                 "тип_параметра": param.тип_параметра,
                 "единица_измерения": param.единица_измерения,
+                "перечисление_id": param.перечисление_id,
                 "порядковый_номер": hp.порядковый_номер,
                 "обязательный": hp.обязательный
             })
@@ -901,7 +905,7 @@ class LegoClassifier:
             db.rollback()
             return {"success": False, "message": str(e)}
 
-    def assign_actor_to_role(self, db: Session, операция_id: int, роль_хо_id: int, субъект_хо_id: int) -> Dict[str, Any]:
+    def assign_actor_to_role(self, db: Session, операция_id: int, роль_хо_id: int, субъект_хо_id: Optional[int]) -> Dict[str, Any]:
         """Назначить конкретного субъекта на роль в ХО"""
         # Проверка существования операции
         operation = db.query(HOOperation).filter(HOOperation.id == операция_id).first()
@@ -914,8 +918,8 @@ class LegoClassifier:
             return {"success": False, "message": f"Роль с id {роль_хо_id} не найдена"}
         
         # Проверка существования субъекта
-        subject = db.query(Subject).filter(Subject.id == субъект_хо_id).first()
-        if not subject:
+        subject = db.get(Subject, субъект_хо_id) if субъект_хо_id is not None else None
+        if субъект_хо_id is not None and subject is None:
             return {"success": False, "message": f"Субъект с id {субъект_хо_id} не найден"}
         
         # Проверка, что роль существует для данной операции
@@ -929,7 +933,7 @@ class LegoClassifier:
         try:
             assignment.субъект_хо_id = субъект_хо_id
             db.commit()
-            return {"success": True, "message": f"Субъект '{subject.наименование}' назначен на роль '{role.название}'"}
+            return {"success": True, "message": "Назначение роли обновлено"}
         except Exception as e:
             db.rollback()
             return {"success": False, "message": str(e)}
@@ -1062,6 +1066,7 @@ class LegoClassifier:
             role_name = ra.role.название if ra.role else None
             subject_name = ra.subject.наименование if ra.subject else None
             result["роли"].append({
+                "роль_id": ra.роль_хо_id,
                 "роль": role_name,
                 "субъект": subject_name,
                 "субъект_id": ra.субъект_хо_id
@@ -1082,6 +1087,8 @@ class LegoClassifier:
                 ev = pv.enum_value
                 value_display = ev.value if ev else None
             result["параметры"].append({
+                "параметр_хо_id": pv.параметр_хо_id,
+                "значение_перечисление_id": pv.значение_перечисление_id,
                 "обозначение": param.обозначение if param else None,
                 "полное_имя": param.полное_имя if param else None,
                 "тип": param.тип_параметра if param else None,

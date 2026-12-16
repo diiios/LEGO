@@ -82,6 +82,7 @@ function initGlobalSearch(handler) {
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
+            clearTimeout(timer);
             handler(input.value.trim());
         }
     });

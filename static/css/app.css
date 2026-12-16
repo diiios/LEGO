@@ -877,3 +877,121 @@ tr.cfg-fail td { background: #fff5f5; }
 .cfg-doc-table th, .cfg-doc-table td { border: 1px solid #555; padding: 4px 6px; vertical-align: top; }
 .cfg-doc-table .r { text-align: right; }
 .cfg-pv { display: inline-block; margin: 1px 8px 1px 0; font-size: .85em; }
+
+/* Переключатель темы доступен на стартовой странице и в обоих режимах. */
+.theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.theme-toggle:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.theme-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.landing-page > .theme-toggle { position: absolute; top: 1rem; right: 1rem; }
+
+:root[data-bs-theme="dark"] {
+    --color-primary: #76b6ff;
+    --color-primary-dark: #aed0ff;
+    --color-primary-light: #203954;
+    --color-accent: #ffb969;
+    --color-success: #64cd87;
+    --color-danger: #ff9393;
+    --color-warning: #ffce75;
+    --color-bg: #111820;
+    --color-surface: #1b2531;
+    --color-text: #e8eef5;
+    --color-text-muted: #aebccd;
+    --color-border: #415166;
+    --shadow: 0 2px 8px #0005;
+    --bs-body-bg: var(--color-bg);
+    --bs-body-color: var(--color-text);
+    --bs-secondary-color: var(--color-text-muted);
+    --bs-secondary-bg: #263547;
+    --bs-tertiary-bg: #202c3b;
+    --bs-border-color: var(--color-border);
+}
+
+[data-bs-theme="dark"] .app-topbar { background: linear-gradient(135deg, #10243b, #20456d); }
+[data-bs-theme="dark"] .app-topbar .search-wrap input,
+[data-bs-theme="dark"] .filter-grid :is(input, select),
+[data-bs-theme="dark"] .filter-condition-card,
+[data-bs-theme="dark"] .modal-content,
+[data-bs-theme="dark"] dialog {
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+
+[data-bs-theme="dark"] .landing-page {
+    background: linear-gradient(160deg, var(--color-primary-light), var(--color-bg) 55%);
+}
+
+[data-bs-theme="dark"] :is(.filter-panel, .filter-builder-box, .badge-type, .cfg-configurator, .btn-app-secondary, .tm-bar),
+[data-bs-theme="dark"] .data-table th,
+[data-bs-theme="dark"] .data-table tbody tr:hover,
+[data-bs-theme="dark"] :is(.tree-admin-row, .tree-node-row):hover {
+    background: var(--bs-secondary-bg);
+    color: var(--color-text);
+}
+
+[data-bs-theme="dark"] .btn-app-primary { background: #245c98; }
+[data-bs-theme="dark"] .btn-app-primary:hover { background: #306fae; }
+[data-bs-theme="dark"] .btn-app-success { background: #25643a; }
+[data-bs-theme="dark"] .btn-app-danger { background: #922f3b; }
+[data-bs-theme="dark"] .btn-outline-dark {
+    --bs-btn-color: var(--color-text);
+    --bs-btn-border-color: var(--color-text-muted);
+    --bs-btn-hover-color: var(--color-bg);
+    --bs-btn-hover-bg: var(--color-text);
+    --bs-btn-hover-border-color: var(--color-text);
+    --bs-btn-active-color: var(--color-bg);
+    --bs-btn-active-bg: var(--color-text);
+    --bs-btn-active-border-color: var(--color-text);
+    --bs-btn-disabled-color: var(--color-text-muted);
+    --bs-btn-disabled-border-color: var(--color-border);
+}
+
+[data-bs-theme="dark"] :is(.entity-info, .product-filter-chip, .bom-chip:hover, .toast-item.info) {
+    background: var(--color-primary-light);
+}
+
+[data-bs-theme="dark"] :is(.bom-inherited td, .bom-level, .tm-tool, .tm-total td) {
+    background: var(--bs-secondary-bg);
+    color: var(--color-text);
+}
+
+[data-bs-theme="dark"] :is(.bom-mod-info, .tm-tool-fix, .tree-products) {
+    background: #3a2c1a;
+    color: #ffe0aa;
+}
+
+[data-bs-theme="dark"] :is(.toast-item.error, .bom-excluded, .cfg-fail td) {
+    background: #41242b;
+    color: #ffd1d5;
+}
+
+[data-bs-theme="dark"] :is(.toast-item.success, .cfg-node-leaf) { background: #203c30; }
+[data-bs-theme="dark"] .tm-op-no { color: #122334; }
+[data-bs-theme="dark"] .tm-op-buy .tm-op-no { color: #fff; }
+[data-bs-theme="dark"] :is(.tm-op-buy, .tm-row-buy td, .tm-param, .tm-typ-chip, .cfg-badge-var) {
+    background: #193841;
+    color: #b6eef3;
+}
+
+[data-bs-theme="dark"] :is(.cfg-badge-tpl, .cfg-node-call, .cfg-expr, .cfg-chip) {
+    background: #332b4b;
+    color: #e5d6ff;
+}
+
+[data-bs-theme="dark"] :is(.tm-sub-title, .cfg-icon-tpl, .bom-product-icon) { color: var(--color-text-muted) !important; }
+[data-bs-theme="dark"] .cfg-doc-table :is(th, td) { border-color: var(--color-border); }
+
+@media (max-width: 576px) {
+    .app-topbar .theme-toggle { width: 34px; height: 34px; }
+}

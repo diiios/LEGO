@@ -4,6 +4,7 @@
     <div class="modal-body">
         <div class="form-field mb-3"><label class="form-label" for="catName">Название *</label><input type="text" class="form-control" id="catName" maxlength="100"></div>
         <div class="form-field mb-3"><label class="form-label" for="catParentId">Родительская категория</label><select class="form-select" id="catParentId"></select><div class="form-hint">Оставьте пустым для корневого уровня</div></div>
+        <div class="form-field mb-3"><label class="form-label" for="catNodeType">Тип класса</label><select class="form-select" id="catNodeType"><option value="промежуточный">Промежуточный</option><option value="терминальный">Терминальный</option></select></div>
         <div class="form-field"><label class="form-label" for="catSortOrder">Порядок сортировки</label><input type="number" class="form-control" id="catSortOrder" value="0" min="0"></div>
     </div>
     <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" onclick="createCategory()">Создать</button></div>
@@ -234,6 +235,8 @@
     <div class="modal-header"><h5 class="modal-title">Редактирование значения</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body"><input type="hidden" id="editEnumValueId"><input type="hidden" id="editEnumValueEnumId">
         <div class="form-field mb-3"><label class="form-label" for="editEnumValue">Значение *</label><input type="text" class="form-control" id="editEnumValue"></div>
+        <div class="form-field mb-3"><label class="form-label" for="editEnumValueUnit">Единица значения</label><input id="editEnumValueUnit" maxlength="30" class="form-control"></div>
+        <div class="form-field mb-3"><label class="form-label" for="editEnumValueIcon">Значок (символ)</label><input id="editEnumValueIcon" maxlength="12" class="form-control"></div>
         <div class="form-field"><label class="form-label" for="editEnumValueOrder">Порядок</label><input type="number" class="form-control" id="editEnumValueOrder" min="0"></div>
     </div>
     <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" onclick="updateEnumValue()">Сохранить</button></div>
@@ -243,6 +246,8 @@
     <div class="modal-header"><h5 class="modal-title">Добавить значение</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body"><input type="hidden" id="currentEnumId">
         <div class="form-field mb-3"><label class="form-label" for="newEnumValue">Значение *</label><input type="text" class="form-control" id="newEnumValue"></div>
+        <div class="form-field mb-3"><label class="form-label" for="newEnumValueUnit">Единица значения</label><input id="newEnumValueUnit" maxlength="30" class="form-control"></div>
+        <div class="form-field mb-3"><label class="form-label" for="newEnumValueIcon">Значок (символ)</label><input id="newEnumValueIcon" maxlength="12" class="form-control"></div>
         <div class="form-field"><label class="form-label" for="newEnumValueOrder">Порядок</label><input type="number" class="form-control" id="newEnumValueOrder" min="0"></div>
     </div>
     <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" onclick="addEnumValue()">Добавить</button></div>

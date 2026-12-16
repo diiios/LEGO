@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lego Classifier — Пользователь</title>
+    <script src="/static/js/theme.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="/static/css/app.css" rel="stylesheet">
@@ -17,6 +18,7 @@
             <input type="search" id="globalSearch" placeholder="Поиск наборов по названию или каталогу..." aria-label="Поиск">
         </div>
         <div class="topbar-actions">
+            {% include "partials/theme_toggle.html" %}
             <span class="role-badge"><i class="fas fa-user"></i> Пользователь</span>
             <a href="/admin" class="btn-role-switch"><i class="fas fa-user-shield"></i> Режим администратора</a>
         </div>
