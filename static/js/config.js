@@ -93,7 +93,7 @@ async function cfgRenderTemplate(id) {
             <div class="bom-subtitle"><span><i class="fas fa-barcode"></i> ${escapeHtml(t.артикул || '—')}</span><span><i class="fas fa-folder"></i> ${escapeHtml(t.класс || '—')}</span></div></div>
             ${CFG_ADMIN ? `<div class="bom-actions"><button class="btn btn-sm btn-outline-secondary" onclick="cfgUnmakeTemplate(${t.id})"><i class="fas fa-rotate-left"></i> Снять признак шаблона</button></div>` : ''}
         </div>
-
+        <div class="card-panel-body pt-0">
         <div class="tm-sub-title mt-2"><i class="fas fa-sliders-h"></i> Параметры конфигурации (GET_CONFIG_PARAMS)</div>
         <table class="data-table tm-mini"><thead><tr><th>Параметр</th><th>Класс</th><th>Тип</th><th class="text-end">Мин</th><th class="text-end">Макс</th><th>Параметр конфигурации</th>${CFG_ADMIN ? '<th></th>' : ''}</tr></thead><tbody>
         ${cp.map(p => `<tr class="${p.флаг_конфигурации ? '' : 'text-muted'}"><td><b>${escapeHtml(p.обозначение)}</b> – ${escapeHtml(p.полное_имя)}${p.единица_измерения ? ', ' + escapeHtml(p.единица_измерения) : ''}</td>
@@ -133,6 +133,7 @@ async function cfgRenderTemplate(id) {
             <td class="actions text-nowrap"><button class="btn btn-sm btn-outline-info" title="Значения параметров" onclick="cfgShowVariant(${v.id})"><i class="fas fa-eye"></i></button>
             <button class="btn btn-sm btn-outline-secondary" title="Копия с изменением (прототип)" onclick="cfgUsePrototype(${v.id})"><i class="fas fa-clone"></i></button></td></tr>`).join('') || '<tr><td colspan="5" class="text-muted">Вариантов пока нет</td></tr>'}
         </tbody></table>
+        </div>
     </div>`;
 }
 
@@ -448,6 +449,7 @@ async function cfgRenderOrder(id) {
                       : `<button type="button" class="dropdown-item" onclick="cfgSetStatus('ЧЕРНОВИК')">Вернуть в черновик</button>`}`)
                   : '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="cfgShowDocument()">Бланк заказа</button>'}
             </div></div>
+            <div class="card-panel-body pt-0">
         ${o.примечание ? `<div class="small text-muted mb-2"><i class="fas fa-note-sticky"></i> ${escapeHtml(o.примечание)}</div>` : ''}
         <div class="tm-sub-title mt-2"><i class="fas fa-list-ol"></i> Позиции заказа</div>
         <div class="table-responsive"><table class="data-table"><thead><tr><th>№</th><th>Изделие</th><th>Вариант исполнения</th><th class="text-end">Кол-во</th><th class="text-end">Цена, руб.</th><th class="text-end">Стоимость, руб.</th><th></th></tr></thead><tbody>
@@ -459,7 +461,7 @@ async function cfgRenderOrder(id) {
             ${draft ? `${p.вид_конфигурации === 'ВАРИАНТ' && !p.сохранённая_сборка ? `<button class="btn btn-sm btn-outline-secondary" title="Копия с изменением (прототип)" onclick="cfgShowConfigureModal(${p.изделие_id})"><i class="fas fa-clone"></i></button>` : ''}
                 <button class="btn btn-sm btn-outline-primary" title="Изменить количество" onclick="cfgEditQty(${p.id}, ${p.количество})"><i class="fas fa-edit"></i></button>
                 <button class="btn btn-sm btn-outline-danger" title="Удалить позицию" onclick="cfgDeleteItem(${p.id})"><i class="fas fa-trash"></i></button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="text-muted">Позиций нет – добавьте изделие или вариант исполнения</td></tr>'}
-        </tbody><tfoot><tr><td colspan="5" class="text-end fw-bold">Сумма заказа:</td><td class="text-end fw-bold">${cfgMoney(o.сумма)}</td><td></td></tr></tfoot></table></div>
+        </tbody><tfoot><tr><td colspan="5" class="text-end fw-bold">Сумма заказа:</td><td class="text-end fw-bold">${cfgMoney(o.сумма)}</td><td></td></tr></tfoot></table></div></div>
     </div>`;
 }
 
