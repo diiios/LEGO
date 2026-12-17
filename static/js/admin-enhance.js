@@ -7,7 +7,7 @@ function renderTree(node) {
     let html = `<div class="tree-admin-row">
         <div class="tree-admin-main">
             <span class="tree-toggle" onclick="toggleTreeNode(this)">${hasChildren ? '▼' : '•'}</span>
-            <span class="tree-icon">${getNodeIconEmoji(node.node_type)}</span>
+            <span class="tree-icon"><i class="fas ${getNodeIcon(node.node_type)}" aria-hidden="true"></i></span>
             <span class="tree-name">${escapeHtml(node.name)}</span>
             <span class="tree-type">(${escapeHtml(node.node_type)}, ID: ${node.id})</span>
         </div>
@@ -21,7 +21,7 @@ function renderTree(node) {
     if (node.products?.length > 0) {
         html += `<div class="tree-products">`;
         for (const product of node.products) {
-            html += `<div class="product-item">${getProductIconEmoji(product.type)} ${escapeHtml(product.name)} <span class="text-muted">[${product.type}]</span></div>`;
+            html += `<div class="product-item"><i class="fas ${getProductIcon(product.type)}" aria-hidden="true"></i> ${escapeHtml(product.name)} <span class="text-muted">[${product.type}]</span></div>`;
         }
         html += `</div>`;
     }
