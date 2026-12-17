@@ -122,7 +122,7 @@ async function cfgRenderTemplate(id) {
             ${cfgState.proto ? `<div class="alert alert-info py-2 small"><i class="fas fa-clone"></i> Прототип: <b>${escapeHtml(cfgState.proto.наименование)}</b> – значения скопированы, измените нужные
                 <button class="btn btn-sm btn-link p-0 ms-2" onclick="cfgState.proto=null; cfgRenderTemplate(${t.id})">сбросить</button></div>` : ''}
             ${cfgParamInputs(t.параметры_конфигурации, cfgState.proto ? cfgState.proto.значения : {})}
-            <div class="d-flex gap-2 mt-3"><button class="btn btn-outline-primary" onclick="cfgRunCheck(${t.id})"><i class="fas fa-list-check"></i> Проверить ограничения</button>
+            <div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-outline-primary" onclick="cfgRunCheck(${t.id})"><i class="fas fa-list-check"></i> Проверить ограничения</button>
                 <button class="btn btn-primary" onclick="cfgCreateVariant(${t.id})"><i class="fas fa-plus"></i> Создать вариант исполнения</button></div>
             <div id="cfgCheckResult" class="mt-3"></div>
         </div>
