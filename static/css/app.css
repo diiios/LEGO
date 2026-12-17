@@ -527,7 +527,47 @@ body {
 
 .data-table tbody tr:hover { background: #fafafa; }
 
-.data-table .actions { white-space: nowrap; }
+#content td:has(> .btn + .btn) {
+    white-space: normal !important;
+}
+
+#content td:has(> .btn + .btn) > .btn {
+    margin: 0.125rem 0.375rem 0.125rem 0 !important;
+    vertical-align: middle;
+}
+
+#content div.action-row,
+#content .card-header > .float-end,
+#content .bom-actions,
+#content .tree-admin-actions,
+#content .tm-op-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: 100%;
+}
+
+#content .card-header > .float-end {
+    margin-inline-start: 0.5rem;
+}
+
+#content .card-header > .float-end > .btn.me-2 {
+    margin-right: 0 !important;
+}
+
+#content .tree-admin-row,
+#content .tree-admin-main,
+#content .tm-op-head {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 575.98px) {
+    #content .tree-admin-main,
+    #content .tm-op-actions {
+        flex-basis: 100%;
+    }
+}
 
 /* Дерево */
 .tree-node-row {
